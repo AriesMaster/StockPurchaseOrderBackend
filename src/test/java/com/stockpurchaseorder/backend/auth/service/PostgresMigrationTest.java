@@ -394,6 +394,79 @@ class PostgresMigrationTest {
     }
     @Autowired com.stockpurchaseorder.backend.purchaseorder.service.PurchaseOrderService purchaseOrders;
 
+    @Autowired com.stockpurchaseorder.backend.receiving.service.ReceivingService receiving;
+    @Autowired com.stockpurchaseorder.backend.receiving.service.InventoryService inventory;
+    private record ReceivingFixture(long orderId,String sku,long actor){}
+    private ReceivingFixture receivingFixture(int quantity){
+        String sku="REC-"+java.util.UUID.randomUUID();
+        long supplierId=jdbc.queryForObject("insert into supplier(name) values (?) returning id",Long.class,"Receiving "+sku);
+        jdbc.update("insert into product(sku,name,unit_price) values (?,?,?)",sku,"Receipt product",new java.math.BigDecimal("10.00"));
+        jdbc.update("insert into supplier_product(supplier_id,sku,unit_price) values (?,?,?)",supplierId,sku,new java.math.BigDecimal("10.00"));
+        var request=new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest(supplierId,
+            java.util.List.of(new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest.Line(sku,quantity)));
+        long id=purchaseOrders.create(request).id(), actor=user(true);
+        purchaseOrders.submit(id,user(true));purchaseOrders.decide(id,user(true),null);
+        return new ReceivingFixture(id,sku,actor);
+    }
+    private com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest receipt(String key,String sku,int quantity){
+        return new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest(key,java.util.List.of(
+            new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line(sku,quantity)));
+    }
+    @Test void receivesPartialAndFullDeliveryExactlyOnce(){
+        var f=receivingFixture(5);
+        var first=receiving.receive(f.orderId(),f.actor(),receipt("first",f.sku(),2));
+        assertEquals("PARTIALLY_RECEIVED",first.orderStatusAfter());
+        assertEquals(3,first.lines().getFirst().outstandingQuantityAfter());
+        assertEquals(first.id(),receiving.receive(f.orderId(),f.actor(),receipt("first",f.sku(),2)).id());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->receiving.receive(f.orderId(),f.actor(),receipt("first",f.sku(),1)));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->receiving.receive(f.orderId(),f.actor(),receipt("over",f.sku(),4)));
+        assertEquals(2,inventory.list(0,10,f.sku()).content().getFirst().quantityOnHand());
+        var last=receiving.receive(f.orderId(),f.actor(),receipt("last",f.sku(),3));
+        assertEquals("RECEIVED",last.orderStatusAfter());
+        assertEquals("RECEIVED",purchaseOrders.get(f.orderId()).status().name());
+        assertEquals(5,purchaseOrders.get(f.orderId()).lines().getFirst().receivedQuantity());
+        assertEquals(5,inventory.list(0,10,f.sku()).content().getFirst().quantityOnHand());
+        assertEquals(2,receiving.history(f.orderId(),0,10).totalElements());
+        assertEquals(2,inventory.movements(f.sku(),0,10).totalElements());
+        assertEquals(f.actor(),last.recordedBy());
+        assertEquals(last.id(),receiving.receive(f.orderId(),f.actor(),receipt("last",f.sku(),3)).id());
+    }
+    @Test void rejectsInvalidReceiptWithoutAnyStockChanges(){
+        var f=receivingFixture(3);
+        var bad=new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest("bad",java.util.List.of(
+            new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line(f.sku(),1),
+            new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line("UNKNOWN",1)));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->receiving.receive(f.orderId(),f.actor(),bad));
+        assertEquals(0,inventory.list(0,10,f.sku()).content().getFirst().quantityOnHand());
+        assertEquals(0,receiving.history(f.orderId(),0,10).totalElements());
+        assertEquals(0,inventory.movements(f.sku(),0,10).totalElements());
+    }
+    @Test void concurrentReceiptRetryDoesNotDoubleCount() throws Exception {
+        var f=receivingFixture(5);
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try{
+            var a=pool.submit(()->receiving.receive(f.orderId(),f.actor(),receipt("same",f.sku(),2)));
+            var b=pool.submit(()->receiving.receive(f.orderId(),f.actor(),receipt("same",f.sku(),2)));
+            assertEquals(a.get(30,java.util.concurrent.TimeUnit.SECONDS).id(),b.get(30,java.util.concurrent.TimeUnit.SECONDS).id());
+            assertEquals(2,inventory.list(0,10,f.sku()).content().getFirst().quantityOnHand());
+        }finally{pool.shutdownNow();}
+    }
+    @Test void receiptHttpRequiresWarehousePermissionAndCsrf() throws Exception {
+        var f=receivingFixture(2);
+        var mvc=mvc();var csrf=csrfCookie(mvc);
+        long buyer=user(true), warehouse=user(true);
+        jdbc.update("update app_user set role='PURCHASING_OFFICER' where id=?",buyer);
+        jdbc.update("update app_user set role='WAREHOUSE_OFFICER' where id=?",warehouse);
+        String buyerToken=sessions.create(buyer).orElseThrow().accessToken(), warehouseToken=sessions.create(warehouse).orElseThrow().accessToken();
+        String path="/api/purchase-orders/"+f.orderId()+"/receipts";
+        String body="{\"idempotencyKey\":\"http\",\"lines\":[{\"sku\":\""+f.sku()+"\",\"quantity\":2}]}";
+        mvc.perform(post(path).header("Authorization","Bearer "+warehouseToken).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(path).cookie(csrf).header("X-XSRF-TOKEN",csrf.getValue()).header("Authorization","Bearer "+buyerToken).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(post(path).cookie(csrf).header("X-XSRF-TOKEN",csrf.getValue()).header("Authorization","Bearer "+warehouseToken).contentType("application/json").content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.orderStatusAfter").value("RECEIVED"));
+        mvc.perform(get(path).header("Authorization","Bearer "+buyerToken)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/inventory").param("search",f.sku()).header("Authorization","Bearer "+warehouseToken)).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].quantityOnHand").value(2));
+    }
+
     @Test
     void approvalAuditPersistsAgainstMigratedPostgresSchema() {
         String sku="APP-"+java.util.UUID.randomUUID();
