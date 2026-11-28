@@ -2,7 +2,7 @@
 
 ## Applied schema migrations
 
-Flyway V1–V6 define the current development schema. The migrations have been applied and validated against the development PostgreSQL database.
+Flyway V1–V8 define the current feature-branch schema. All eight migrations passed PostgreSQL integration verification; the latest local application reads inventory from Supabase.
 
 | Version | Schema change |
 |---|---|
@@ -12,6 +12,8 @@ Flyway V1–V6 define the current development schema. The migrations have been a
 | V4 | Product base price, active flag and optimistic-lock version. |
 | V5 | Supplier reference on purchase orders and product-name/unit-price snapshots on order lines. |
 | V6 | Supplier-to-product catalogue with supplier-specific unit price and active flag. |
+| V7 | Approval states, submitter/reviewer FKs and timestamps, rejection reason and audit checks. |
+| V8 | Receipt recorder employee FK and history index. |
 
 Applied migration files are immutable; future schema changes need a new Flyway migration.
 
@@ -19,6 +21,9 @@ Applied migration files are immutable; future schema changes need a new Flyway m
 
 ```mermaid
 erDiagram
+    APP_USER o|--o{ PURCHASE_ORDER : submits
+    APP_USER o|--o{ PURCHASE_ORDER : decides
+    APP_USER o|--o{ RECEIPT : records
     SUPPLIER ||--o{ PURCHASE_ORDER : supplies
     SUPPLIER ||--o{ SUPPLIER_PRODUCT : offers
     PRODUCT ||--o{ SUPPLIER_PRODUCT : appears_in
@@ -31,7 +36,7 @@ erDiagram
     RECEIPT_LINE ||--o| STOCK_MOVEMENT : may_produce
 ```
 
-The product and supplier tables are current master data. supplier_product connects a supplier to each product it offers and stores that supplier's current price. Order lines keep name/price snapshots so a later catalogue edit does not rewrite historical orders. Receipt and inventory tables are defined in the initial schema, but receipt/inventory application workflows are not implemented yet.
+The product and supplier tables are current master data. supplier_product connects a supplier to each product it offers and stores that supplier's current price. Order lines keep name/price snapshots so a later catalogue edit does not rewrite historical orders. Receipt and inventory tables from V1 are used by the implemented receiving transaction.
 
 ## Current tables
 
@@ -40,9 +45,9 @@ The product and supplier tables are current master data. supplier_product connec
 | product | sku | Name, base unit_price, active, optimistic-lock version. SKU is the stable stock-keeping identifier. |
 | supplier | id | Name, optional contact name/email/phone/address, active flag and timestamps. |
 | supplier_product | id; unique (supplier_id, sku) | Foreign keys to supplier and product, supplier unit_price >= 0, active flag. |
-| purchase_order | id | Supplier FK, status and created timestamp. |
+| purchase_order | id | Supplier FK, status, created timestamp, submitter/reviewer FKs and times, rejection reason. |
 | purchase_order_line | (purchase_order_id, sku) | Ordered/received quantities, product-name and supplier-price snapshots; positive ordered quantity and nonnegative outstanding quantity. |
-| receipt | id | References a purchase order and stores the idempotency key, request fingerprint, receipt time and status after receipt. `(purchase_order_id, idempotency_key)` is unique. |
+| receipt | id | References a purchase order and stores the idempotency key, request fingerprint, receipt time, recorder employee FK and status after receipt. `(purchase_order_id, idempotency_key)` is unique. |
 | receipt_line | (receipt_id, sku) | Foreign keys link the receipt and order line on the same order. Stores positive received quantity and the outstanding quantity after receipt. |
 | inventory_balance | sku | References the product. `quantity_on_hand` must be non-negative. |
 | stock_movement | id | Stores a positive quantity change and timestamp. The unique `(receipt_id, sku)` key allows at most one movement per receipt line. |
@@ -56,8 +61,8 @@ If Supplier A offers SCREW-BOX for R12.50 and the order requests 20 boxes, the A
 
 ## Current persistence status
 
-JPA/Hibernate mappings and repositories support users/sessions, products, suppliers, supplier offers and purchase orders. Flyway creates the receipt and inventory tables, but corresponding receipt/inventory application services, endpoints and stock updates remain future work.
+JPA/Hibernate mappings and repositories support users/sessions, products, suppliers, supplier offers and purchase orders. Receiving and inventory services use Spring JDBC for transactional writes and paginated reads.
 
-The planned receiving service will create exactly one stock movement per receipt line in the same transaction. The existing database constraint enforces the upper bound.
+The receiving service creates one stock movement per receipt line in the same transaction. The unique receipt/SKU constraint prevents duplicate movements. The order-line quantity constraint enforces the upper bound.
 
 See [database operations](database-operations.md), [technical specification](technical-specification.md) and [API contract](api-contract.md).

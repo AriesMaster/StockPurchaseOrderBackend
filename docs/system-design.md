@@ -1,25 +1,22 @@
 # Stock and Purchase Order System Design
 
-## Implementation checkpoint — 27 November 2026
+## Implementation checkpoint — 28 November 2026
 
-The [Angular development branch](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui) and [Spring Boot development branch](https://github.com/AriesMaster/StockPurchaseOrderBackend/tree/feature/auth-persistence) implement authentication and employee administration, supplier and product management, supplier-specific product catalogues, and draft purchase orders in Angular and Spring Boot. Administrators can maintain suppliers, products and supplier offers. Administrators and purchasing officers can create draft orders; all active roles can filter the order list and read order details. Draft lines save product-name and supplier-price snapshots.
-
-On 27 November 2026, `mvnw clean verify` passed 122 backend tests and packaged the executable JAR. The Angular production build succeeded with 123 passing Vitest tests across 16 files. Supabase’s development database recorded successful migrations V1–V6.
-
-**Next milestones** are order approval and cancellation, followed by receiving, stock updates and end-to-end verification.
+Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
 
 ## Purpose and scope
 
-StockFlow is being built for a small hardware store that needs to record what it wants to buy, which supplier offers each item, what has arrived, what remains due and how deliveries change stock. The current implementation covers product and supplier setup, supplier-specific prices and draft purchase orders. Approval, goods receiving and inventory tracking are the next workflow stages.
+StockFlow is being built for a small hardware store that needs to record what it wants to buy, which supplier offers each item, what has arrived, what remains due and how deliveries change stock. The current implementation covers catalogue setup, draft editing and cancellation, approval, receipt recording and inventory tracking.
 
 ## Architecture
 
 | Component | Current responsibility |
 |---|---|
-| Angular frontend | Authentication and protected workspace; employee, supplier and product directories; supplier catalogue management; draft order creation, order listing/filtering and details. |
-| Spring Boot API | Login/session endpoints; employee and catalogue administration; product/supplier APIs; draft purchase-order validation and persistence. |
+| Angular frontend | Authentication and protected workspace; employee, supplier and product directories; supplier catalogue management; purchase orders, approvals, deliveries and inventory workspaces. |
+| Spring Boot API | Login/session endpoints; employee and catalogue administration; product/supplier APIs; purchase-order workflow, transactional receipt recording and inventory queries. |
 | Spring Data JPA and Hibernate | Map users, products, suppliers, supplier offers and orders to PostgreSQL. |
-| PostgreSQL | Store account/session data, product and supplier catalogues, purchase orders and the schema for future receipts/inventory. |
+| Spring JDBC | Execute transactional receipt and inventory SQL using explicit locks and atomic updates. |
+| PostgreSQL | Store accounts, catalogues, orders, approvals, receipts, balances and movements. |
 
 ## Current purchase-order workflow
 
@@ -31,29 +28,35 @@ StockFlow is being built for a small hardware store that needs to record what it
 
 A purchase order is one request to one supplier. It can have several product lines. A product from one supplier cannot be added to a different supplier's order unless that supplier also has an active catalogue offer for it.
 
-## Future approval, receiving and inventory flow
+## Approval, receiving and inventory flow
 
-The intended next workflow is: purchasing officer creates a draft → approver approves → warehouse officer records deliveries → inventory balances and movements update. These later endpoints and screens are not implemented.
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> CANCELLED
+    DRAFT --> PENDING_APPROVAL
+    PENDING_APPROVAL --> APPROVED
+    PENDING_APPROVAL --> REJECTED
+    APPROVED --> PARTIALLY_RECEIVED
+    APPROVED --> RECEIVED
+    PARTIALLY_RECEIVED --> PARTIALLY_RECEIVED
+    PARTIALLY_RECEIVED --> RECEIVED
+```
 
-The target receiving example is an approved order for 20 units. Recording 12 would leave 8 outstanding. A receipt that tries to add 9 would be rejected. Receipt idempotency, database locking and atomic inventory changes are still design work, not current behavior.
+Submission checks active supplier offers and price snapshots. A different authorized employee decides the order. Warehouse staff record received quantities against approved orders. The receiving service locks the order and affected product rows in stable SKU order, validates quantities, and writes the receipt, order status, stock balances and movements in one transaction. Replaying the same receipt key and payload returns the original receipt. Inventory is read-only outside receipt processing.
 
 ## Verification and next steps
 
-**Verified locally on 27 November 2026**
+Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
 
-- Backend: 122 tests passed; Maven verification and JAR packaging succeeded.
-- Frontend: production build succeeded; 123 Vitest tests passed across 16 files.
-- Database: V1–V6 migrations validated on the development PostgreSQL database.
-- Browser evidence: the local order directory displayed two saved drafts before the supplier picker was changed. A complete walkthrough with the new catalogue picker remains outstanding.
-
-**Next:** verify the new flows in a browser, add dedicated purchase-order UI/end-to-end tests, implement order approval and cancellation, then add transactional receipts and inventory movement processing.
+Next: manual rejection and receipt verification, reporting/live dashboards, cloud browser verification and demo isolation.
 
 ## Detailed designs
 
 - [Physical data flow diagram](physical-dfd.md) for the implemented and planned browser/API/database paths.
 - [Backend technical specification](technical-specification.md) for current API responsibilities and future receipt behavior.
 - [Spring Boot API contract](api-contract.md) for current routes, role rules and planned endpoints.
-- [Database design and ERD](database-design.md) for migrations V1–V6 and the target receipt/inventory schema.
+- [Database design and ERD](database-design.md) for migrations V1–V8 and the receipt/inventory schema.
 - [Security design](security-design.md) for sessions, CSRF and current endpoint permissions.
 - [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
 
@@ -65,4 +68,4 @@ Spring Security validates short-lived JWT access tokens against persisted sessio
 
 Browser → Netlify Angular SPA → HTTPS API proxy → Render Docker Spring Boot → JDBC/TLS → Supabase PostgreSQL.
 
-Render health returned UP and the Netlify CSRF proxy response was verified on 26 November 2026. The latest product/catalogue/order changes passed local verification on 27 November; their deployment and full cloud browser workflows remain unverified. See [cloud deployment and operations](cloud-deployment.md).
+Render health returned UP and the Netlify CSRF proxy response was verified on 26 November 2026. The latest approval and receiving changes passed local automated verification on 28 November; their hosted browser workflows remain unverified. See [cloud deployment and operations](cloud-deployment.md).

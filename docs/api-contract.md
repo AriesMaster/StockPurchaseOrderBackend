@@ -1,6 +1,6 @@
 # StockFlow API contract
 
-**Current implementation: feature/auth-persistence, 27 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
+**Current implementation: feature/auth-persistence, 28 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
 
 ## Authentication
 
@@ -58,13 +58,18 @@ The product base price is separate from each supplier's catalogue price. The SKU
 
 ## Purchase orders
 
-All active roles can list and read orders. ADMIN and PURCHASING_OFFICER can create draft orders. List pagination defaults to page 0 and size 20; size is limited to 100. The optional status filter accepts DRAFT, APPROVED, PARTIALLY_RECEIVED, RECEIVED or CANCELLED.
+All active roles can list and read orders. ADMIN and PURCHASING_OFFICER can create, edit, cancel and submit draft orders. ADMIN and APPROVER can decide orders submitted by someone else. List pagination defaults to page 0 and size 20; size is limited to 100. The optional status filter accepts DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, PARTIALLY_RECEIVED, RECEIVED or CANCELLED.
 
 | Method and path | Purpose | Success |
 |---|---|---|
 | `GET /api/purchase-orders?page=0&size=20&status=DRAFT` | List/filter orders | 200 |
 | `GET /api/purchase-orders/{id}` | Order details | 200 |
 | `POST /api/purchase-orders` | Create a draft order | 201 |
+| `PUT /api/purchase-orders/{id}` | Replace draft lines (same supplier), using create request | 200 |
+| `PATCH /api/purchase-orders/{id}/cancel` | Cancel a draft | 200 |
+| `PATCH /api/purchase-orders/{id}/submit` | Validate catalogue and submit draft | 200 |
+| `PATCH /api/purchase-orders/{id}/approve` | Approve pending order | 200 |
+| `PATCH /api/purchase-orders/{id}/reject` | Reject pending order, body `{"reason":"Budget exceeded"}` | 200 |
 
 Example request:
 
@@ -78,7 +83,7 @@ Example request:
 }
 ```
 
-The request requires one positive `supplierId`, 1–100 lines with distinct SKUs, a nonblank SKU (maximum 80 characters) and a positive whole-number quantity for each line. The server rejects an inactive/missing supplier, unknown/inactive product or product without an active offer in that supplier's catalogue. The client cannot set the order-line prices. The server saves the current product name and supplier unit price and calculates line totals and the order total. The response includes `id`, `supplierId`, `supplierName`, `status`, `createdAt`, `lines` and `total`. Each line includes `sku`, `productName`, `unitPrice`, `orderedQuantity`, `receivedQuantity`, `outstandingQuantity` and `lineTotal`. New drafts have zero received and the full ordered quantity outstanding.
+The request requires one positive `supplierId`, 1–100 lines with distinct SKUs, a nonblank SKU (maximum 80 characters) and a positive whole-number quantity for each line. The server rejects an inactive/missing supplier, unknown/inactive product or product without an active offer in that supplier's catalogue. The client cannot set the order-line prices. The server saves the current product name and supplier unit price and calculates line totals and the order total. The response includes `id`, `supplierId`, `supplierName`, `status`, `createdAt`, `lines` and `total`. Each line includes `sku`, `productName`, `unitPrice`, `orderedQuantity`, `receivedQuantity`, `outstandingQuantity` and `lineTotal`. New drafts have zero received and the full ordered quantity outstanding. Responses also include nullable `submittedBy`, `submittedAt`, `decidedBy`, `decidedAt`, and `rejectionReason`. Submission checks current offer availability and rejects changed prices until the draft is edited and saved. Rejection requires a nonblank reason of at most 1000 characters. Self-approval/rejection is forbidden; pending orders cannot be edited or cancelled.
 
 ## Common errors
 
@@ -93,16 +98,21 @@ The request requires one positive `supplierId`, 1–100 lines with distinct SKUs
 
 Responses use Spring's API error/problem response format. Exact error details depend on the endpoint.
 
-## Planned procurement endpoints
+## Receiving and inventory
 
-Approval, cancellation, delivery receiving and inventory APIs are not yet implemented.
+| Method and path | Access | Purpose |
+|---|---|---|
+| `POST /api/purchase-orders/{id}/receipts` | ADMIN, WAREHOUSE_OFFICER + CSRF | Record receipt; returns 200 |
+| `GET /api/purchase-orders/{id}/receipts?page=0&size=10` | All roles | Paginated receipt history |
+| `GET /api/inventory?page=0&size=10&search=HDW` | All roles | Product balances including zero-stock products |
+| `GET /api/inventory/{sku}/movements?page=0&size=10` | All roles | Paginated movement history |
 
-| Planned method and path | Purpose |
-|---|---|
-| `POST /api/purchase-orders/{id}/approval` | Approve a draft |
-| `POST /api/purchase-orders/{id}/cancellation` | Cancel an eligible order |
-| `POST /api/purchase-orders/{id}/receipts` | Record partial/full quantities received |
-| `GET /api/inventory/{sku}` | Read current stock |
-| `GET /api/stock-movements?sku={sku}` | Read inventory change history |
+Example receipt request (the idempotency key is in the JSON body):
 
-The receipt design calls for an `Idempotency-Key` header on each delivery. Retrying the same key with the same SKU quantities would return the stored receipt with `200 OK`, even after a later delivery. Reusing the key with different lines would return `409 Conflict`. A receipt for an approved order of 20 units could add 12 and leave 8 outstanding. A request to receive 9 more should be rejected atomically. This behavior is a target design only.
+```json
+{"idempotencyKey":"unique-client-generated-key","lines":[{"sku":"HDW-002","quantity":5}]}
+```
+
+A receipt accepts 1–100 distinct SKUs, positive integer quantities and a nonblank key up to 100 characters. The order must be approved or partially received. Each quantity must not exceed outstanding units. The response includes id, purchaseOrderId, recordedBy, recordedAt, orderStatusAfter, and lines with sku, quantity and outstandingQuantityAfter. An identical key and canonical SKU/quantity payload returns the original receipt; a different payload with that key returns 409. The transaction updates receipt, order lines, order status, inventory balance and stock movements together.
+
+Inventory rows include sku, productName, active and quantityOnHand. Movement rows include id, receiptId, purchaseOrderId, quantityChange, recordedAt and recordedBy. All lists return content, number, size, totalElements and totalPages. No stock issue or manual-adjustment endpoints are exposed.
