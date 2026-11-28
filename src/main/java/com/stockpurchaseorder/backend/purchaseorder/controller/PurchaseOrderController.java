@@ -25,6 +25,12 @@ public class PurchaseOrderController {
     public PurchaseOrderResponse update(@PathVariable long id,@Valid @RequestBody CreatePurchaseOrderRequest request){return orders.update(id,request);}
     @PatchMapping("/{id}/cancel")
     public PurchaseOrderResponse cancel(@PathVariable long id){return orders.cancel(id);}
+    @PatchMapping("/{id}/submit")
+    public PurchaseOrderResponse submit(@PathVariable long id,org.springframework.security.core.Authentication actor){return orders.submit(id,Long.parseLong(actor.getName()));}
+    @PatchMapping("/{id}/approve")
+    public PurchaseOrderResponse approve(@PathVariable long id,org.springframework.security.core.Authentication actor){return orders.decide(id,Long.parseLong(actor.getName()),null);}
+    @PatchMapping("/{id}/reject")
+    public PurchaseOrderResponse reject(@PathVariable long id,org.springframework.security.core.Authentication actor,@Valid @RequestBody RejectPurchaseOrderRequest request){return orders.decide(id,Long.parseLong(actor.getName()),request.reason());}
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public PurchaseOrderResponse create(@Valid @RequestBody CreatePurchaseOrderRequest request){return orders.create(request);}
 }

@@ -80,6 +80,44 @@ class PurchaseOrderApiIntegrationTest {
             .andReturn().getResponse();
         return json.readTree(result.getContentAsString()).get("id").asLong();
     }
+    private MockHttpServletRequestBuilder action(long id,String action,String token,String body) throws Exception {
+        var c=csrf();
+        var request=patch("/api/purchase-orders/"+id+"/"+action).cookie(c).header("X-XSRF-TOKEN",c.getValue()).header("Authorization","Bearer "+token);
+        if(body!=null)request.contentType("application/json").content(body);
+        return request;
+    }
+    @Test void submissionApprovalAndRoleRestrictions() throws Exception {
+        String buyer=login(Role.PURCHASING_OFFICER), approver=login(Role.APPROVER), warehouse=login(Role.WAREHOUSE_OFFICER);
+        long id=create(buyer);
+        mvc.perform(action(id,"approve",approver,null)).andExpect(status().isConflict());
+        mvc.perform(action(id,"submit",warehouse,null)).andExpect(status().isForbidden());
+        mvc.perform(action(id,"submit",buyer,null)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PENDING_APPROVAL")).andExpect(jsonPath("$.submittedBy").isNumber());
+        mvc.perform(action(id,"cancel",buyer,null)).andExpect(status().isConflict());
+        mvc.perform(action(id,"approve",buyer,null)).andExpect(status().isForbidden());
+        mvc.perform(action(id,"approve",approver,null)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("APPROVED")).andExpect(jsonPath("$.decidedBy").isNumber())
+            .andExpect(jsonPath("$.total").value(306.5));
+        mvc.perform(action(id,"approve",approver,null)).andExpect(status().isConflict());
+    }
+    @Test void rejectionRequiresReasonAndDifferentEmployee() throws Exception {
+        String admin=login(Role.ADMIN), approver=login(Role.APPROVER);
+        long id=create(admin);
+        mvc.perform(action(id,"submit",admin,null)).andExpect(status().isOk());
+        mvc.perform(action(id,"approve",admin,null)).andExpect(status().isForbidden());
+        mvc.perform(action(id,"reject",approver,"{\"reason\":\" \"}")).andExpect(status().isBadRequest());
+        mvc.perform(action(id,"reject",approver,"{\"reason\":\"Budget exceeded\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("REJECTED")).andExpect(jsonPath("$.rejectionReason").value("Budget exceeded"));
+        mvc.perform(action(id,"submit",admin,null)).andExpect(status().isConflict());
+    }
+    @Test void submissionRejectsChangedCataloguePrices() throws Exception {
+        String buyer=login(Role.PURCHASING_OFFICER);
+        long id=create(buyer);
+        catalogue.put(supplierId,"PAINT",new BigDecimal("150.00"),true);
+        mvc.perform(action(id,"submit",buyer,null)).andExpect(status().isConflict());
+        mvc.perform(get("/api/purchase-orders/"+id).header("Authorization","Bearer "+buyer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT")).andExpect(jsonPath("$.total").value(306.5));
+    }
     @Test void purchasingOfficerCreatesAndAllRolesRead() throws Exception{
         long id=create(login(Role.PURCHASING_OFFICER));
         for(Role role:Role.values()){

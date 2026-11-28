@@ -77,7 +77,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/purchase-orders", "/api/purchase-orders/*").hasAnyRole("ADMIN", "PURCHASING_OFFICER", "APPROVER", "WAREHOUSE_OFFICER")
                         .requestMatchers(HttpMethod.POST, "/api/purchase-orders").hasAnyRole("ADMIN", "PURCHASING_OFFICER")
                         .requestMatchers(HttpMethod.PUT, "/api/purchase-orders/*").hasAnyRole("ADMIN", "PURCHASING_OFFICER")
-                        .requestMatchers(HttpMethod.PATCH, "/api/purchase-orders/*/cancel").hasAnyRole("ADMIN", "PURCHASING_OFFICER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/purchase-orders/*/cancel", "/api/purchase-orders/*/submit").hasAnyRole("ADMIN", "PURCHASING_OFFICER")
+                        .requestMatchers(HttpMethod.PATCH, "/api/purchase-orders/*/approve", "/api/purchase-orders/*/reject").hasAnyRole("ADMIN", "APPROVER")
                         .anyRequest().denyAll())
                 .build();
         // Resource-server configuration exempts bearer requests by default.

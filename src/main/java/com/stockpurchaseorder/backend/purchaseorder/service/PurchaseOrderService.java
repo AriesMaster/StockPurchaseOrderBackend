@@ -68,6 +68,32 @@ public class PurchaseOrderService {
         return PurchaseOrderResponse.from(orders.saveAndFlush(order));
     }
 
+    @Transactional
+    public PurchaseOrderResponse submit(long id, long actor) {
+        var order=lockDraft(id);
+        var request=new CreatePurchaseOrderRequest(order.getSupplier().getId(),order.getLines().entrySet().stream()
+            .map(entry -> new CreatePurchaseOrderRequest.Line(entry.getKey(),entry.getValue().getOrderedQuantity())).toList());
+        // Recheck availability, but never silently change the reviewed draft's prices.
+        var current=validateLines(request);
+        if (current.entrySet().stream().anyMatch(entry ->
+            entry.getValue().getUnitPrice().compareTo(order.getLines().get(entry.getKey()).getUnitPrice())!=0))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Catalogue prices changed. Edit and save the draft before submitting.");
+        order.submit(actor,java.time.Instant.now());
+        return PurchaseOrderResponse.from(orders.saveAndFlush(order));
+    }
+
+    @Transactional
+    public PurchaseOrderResponse decide(long id,long actor,String reason) {
+        var order=orders.lockById(id).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND,"Purchase order not found"));
+        if(order.getStatus()!=PurchaseOrderStatus.PENDING_APPROVAL)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Only pending orders can be decided");
+        if(java.util.Objects.equals(order.getSubmittedBy(),actor))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Submitter cannot decide their own order");
+        order.decide(actor,java.time.Instant.now(),reason==null?null:reason.strip());
+        return PurchaseOrderResponse.from(orders.saveAndFlush(order));
+    }
+
     private PurchaseOrderEntity lockDraft(long id) {
         var order = orders.lockById(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND,"Purchase order not found"));

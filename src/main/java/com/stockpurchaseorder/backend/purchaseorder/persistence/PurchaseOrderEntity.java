@@ -21,6 +21,28 @@ public class PurchaseOrderEntity {
     @Column(name="created_at", nullable=false, updatable=false)
     private Instant createdAt=Instant.now();
 
+    @Column(name="submitted_by") private Long submittedBy;
+    @Column(name="submitted_at") private Instant submittedAt;
+    @Column(name="decided_by") private Long decidedBy;
+    @Column(name="decided_at") private Instant decidedAt;
+    @Column(name="rejection_reason", columnDefinition="text") private String rejectionReason;
+
+    public void submit(long actor, Instant now) {
+        if (status != PurchaseOrderStatus.DRAFT) throw new IllegalStateException("Only drafts may be submitted");
+        submittedBy=actor; submittedAt=now; status=PurchaseOrderStatus.PENDING_APPROVAL;
+    }
+    public void decide(long actor, Instant now, String reason) {
+        if (status != PurchaseOrderStatus.PENDING_APPROVAL) throw new IllegalStateException("Order is not pending approval");
+        if (java.util.Objects.equals(submittedBy, actor)) throw new IllegalArgumentException("Submitter cannot decide their own order");
+        decidedBy=actor; decidedAt=now; rejectionReason=reason;
+        status=reason==null?PurchaseOrderStatus.APPROVED:PurchaseOrderStatus.REJECTED;
+    }
+    public Long getSubmittedBy(){return submittedBy;}
+    public Instant getSubmittedAt(){return submittedAt;}
+    public Long getDecidedBy(){return decidedBy;}
+    public Instant getDecidedAt(){return decidedAt;}
+    public String getRejectionReason(){return rejectionReason;}
+
     @ElementCollection
     @CollectionTable(name="purchase_order_line", joinColumns=@JoinColumn(name="purchase_order_id"))
     @MapKeyColumn(name="sku", nullable=false, columnDefinition="text")

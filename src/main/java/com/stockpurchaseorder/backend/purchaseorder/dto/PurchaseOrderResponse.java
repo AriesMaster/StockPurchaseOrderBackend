@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record PurchaseOrderResponse(Long id, Long supplierId, String supplierName,
-    PurchaseOrderStatus status, Instant createdAt, List<Line> lines, BigDecimal total) {
+    PurchaseOrderStatus status, Instant createdAt, List<Line> lines, BigDecimal total, Long submittedBy, Instant submittedAt, Long decidedBy, Instant decidedAt, String rejectionReason) {
     public record Line(String sku, String productName, int orderedQuantity, int receivedQuantity,
         int outstandingQuantity, BigDecimal unitPrice, BigDecimal lineTotal) {}
 
@@ -20,6 +20,6 @@ public record PurchaseOrderResponse(Long id, Long supplierId, String supplierNam
         }).toList();
         return new PurchaseOrderResponse(order.getId(),order.getSupplier().getId(),order.getSupplier().getName(),
             order.getStatus(),order.getCreatedAt(),lines,
-            lines.stream().map(Line::lineTotal).reduce(BigDecimal.ZERO,BigDecimal::add));
+            lines.stream().map(Line::lineTotal).reduce(BigDecimal.ZERO,BigDecimal::add),order.getSubmittedBy(),order.getSubmittedAt(),order.getDecidedBy(),order.getDecidedAt(),order.getRejectionReason());
     }
 }
