@@ -395,6 +395,28 @@ class PostgresMigrationTest {
     @Autowired com.stockpurchaseorder.backend.purchaseorder.service.PurchaseOrderService purchaseOrders;
 
     @Test
+    void approvalAuditPersistsAgainstMigratedPostgresSchema() {
+        String sku="APP-"+java.util.UUID.randomUUID();
+        long supplierId=jdbc.queryForObject("insert into supplier(name) values (?) returning id",Long.class,"Approval supplier "+sku);
+        jdbc.update("insert into product(sku,name,unit_price) values (?,?,?)",sku,"Approval test",new java.math.BigDecimal("10.00"));
+        jdbc.update("insert into supplier_product(supplier_id,sku,unit_price) values (?,?,?)",supplierId,sku,new java.math.BigDecimal("10.00"));
+        var request=new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest(supplierId,
+            java.util.List.of(new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest.Line(sku,2)));
+        long buyer=user(true), reviewer=user(true);
+        long id=purchaseOrders.create(request).id();
+        assertEquals("PENDING_APPROVAL",purchaseOrders.submit(id,buyer).status().name());
+        assertEquals("APPROVED",purchaseOrders.decide(id,reviewer,null).status().name());
+        assertEquals(buyer,jdbc.queryForObject("select submitted_by from purchase_order where id=?",Long.class,id));
+        assertEquals(reviewer,jdbc.queryForObject("select decided_by from purchase_order where id=?",Long.class,id));
+        assertEquals(Boolean.TRUE,jdbc.queryForObject("select submitted_at is not null and decided_at is not null from purchase_order where id=?",Boolean.class,id));
+        long rejected=purchaseOrders.create(request).id();
+        purchaseOrders.submit(rejected,buyer);
+        purchaseOrders.decide(rejected,reviewer,"Budget exceeded");
+        assertEquals("Budget exceeded",jdbc.queryForObject("select rejection_reason from purchase_order where id=?",String.class,rejected));
+        assertEquals(1,jdbc.queryForObject("select count(*) from flyway_schema_history where success and version='7'",Integer.class));
+    }
+
+    @Test
     void createsDraftAgainstMigratedPostgresSchemaWithPriceSnapshot() {
         String sku="PO-"+java.util.UUID.randomUUID();
         long supplierId=jdbc.queryForObject("insert into supplier(name) values ('Order test supplier') returning id",Long.class);
