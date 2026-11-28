@@ -21,6 +21,10 @@ public class PurchaseOrderController {
     }
     @GetMapping("/{id}")
     public PurchaseOrderResponse get(@PathVariable long id){return orders.get(id);}
+    @PutMapping("/{id}")
+    public PurchaseOrderResponse update(@PathVariable long id,@Valid @RequestBody CreatePurchaseOrderRequest request){return orders.update(id,request);}
+    @PatchMapping("/{id}/cancel")
+    public PurchaseOrderResponse cancel(@PathVariable long id){return orders.cancel(id);}
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public PurchaseOrderResponse create(@Valid @RequestBody CreatePurchaseOrderRequest request){return orders.create(request);}
 }

@@ -33,6 +33,16 @@ public class PurchaseOrderEntity {
         this.supplier=supplier;
         this.lines.putAll(lines);
     }
+    public void replaceLines(Map<String, OrderLineSnapshot> replacement) {
+        if (status != PurchaseOrderStatus.DRAFT) throw new IllegalStateException("Order is not a draft");
+        if (replacement.isEmpty()) throw new IllegalArgumentException("Order must contain lines");
+        lines.clear();
+        lines.putAll(replacement);
+    }
+    public void cancel() {
+        if (status != PurchaseOrderStatus.DRAFT) throw new IllegalStateException("Order is not a draft");
+        status = PurchaseOrderStatus.CANCELLED;
+    }
     public Long getId(){return id;}
     public SupplierEntity getSupplier(){return supplier;}
     public PurchaseOrderStatus getStatus(){return status;}

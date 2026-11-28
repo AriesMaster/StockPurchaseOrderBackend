@@ -26,6 +26,12 @@ public class PurchaseOrderService {
 
     @Transactional
     public PurchaseOrderResponse create(CreatePurchaseOrderRequest request) {
+        var snapshots = validateLines(request);
+        var supplier = suppliers.findById(request.supplierId()).orElseThrow();
+        return PurchaseOrderResponse.from(orders.saveAndFlush(new PurchaseOrderEntity(supplier,snapshots)));
+    }
+
+    private LinkedHashMap<String,OrderLineSnapshot> validateLines(CreatePurchaseOrderRequest request) {
         // Reuse the existing domain's duplicate-SKU and quantity rules before persistence.
         var draft=new PurchaseOrder(request.lines().stream()
             .map(line -> new PurchaseOrderLine(line.sku(),line.orderedQuantity())).toList());
@@ -43,7 +49,31 @@ public class PurchaseOrderService {
             if(!offer.isActive())throw new ResponseStatusException(HttpStatus.CONFLICT,"Supplier offer is inactive: "+line.getSku());
             snapshots.put(line.getSku(),new OrderLineSnapshot(product.getName(),line.getOrderedQuantity(),offer.getUnitPrice()));
         }
-        return PurchaseOrderResponse.from(orders.saveAndFlush(new PurchaseOrderEntity(supplier,snapshots)));
+        return snapshots;
+    }
+
+    @Transactional
+    public PurchaseOrderResponse update(long id, CreatePurchaseOrderRequest request) {
+        var order = lockDraft(id);
+        if (!java.util.Objects.equals(order.getSupplier().getId(), request.supplierId()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Draft supplier cannot be changed");
+        order.replaceLines(validateLines(request));
+        return PurchaseOrderResponse.from(orders.saveAndFlush(order));
+    }
+
+    @Transactional
+    public PurchaseOrderResponse cancel(long id) {
+        var order = lockDraft(id);
+        order.cancel();
+        return PurchaseOrderResponse.from(orders.saveAndFlush(order));
+    }
+
+    private PurchaseOrderEntity lockDraft(long id) {
+        var order = orders.lockById(id).orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND,"Purchase order not found"));
+        if (order.getStatus()!=PurchaseOrderStatus.DRAFT)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Only draft orders can be changed");
+        return order;
     }
 
     @Transactional(readOnly=true)
