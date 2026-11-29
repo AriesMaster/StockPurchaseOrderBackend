@@ -1,6 +1,6 @@
 # StockFlow — Backend
 
-StockFlow’s Java 21 and Spring Boot API manages a hardware store’s procurement lifecycle: supplier catalogues, purchase orders, approval, delivery receipts and inventory. Each order records one supplier and the agreed price of every item.
+StockFlow’s Java 21 and Spring Boot API manages a hardware store’s procurement lifecycle: supplier catalogues, purchase orders, approval, delivery receipts, inventory and live reporting. Each order records one supplier and the agreed price of every item.
 
 This guide describes the `feature/auth-persistence` branch.
 
@@ -23,6 +23,7 @@ A draft accepts one active supplier and 1–100 distinct SKUs with positive whol
 | `/api/purchase-orders` | Create/edit/cancel drafts; submit, approve or reject; list and view orders | All roles read; ADMIN/PURCHASING_OFFICER write drafts and submit; ADMIN/APPROVER decide another employee’s submission. |
 | `/api/purchase-orders/{id}/receipts` | Record deliveries; paginated receipt history | All roles read; ADMIN/WAREHOUSE_OFFICER record. |
 | `/api/inventory` and `/api/inventory/{sku}/movements` | Search stock balances and movement history | All active roles read. |
+| `/api/reporting/dashboard`, `/api/reporting/procurement` | Live metrics, status counts, activity and date-filtered supplier commitments | All active roles read; employee count is ADMIN-only. |
 
 The four roles are `ADMIN`, `PURCHASING_OFFICER`, `APPROVER` and `WAREHOUSE_OFFICER`. Passwords use Argon2id. Spring Security validates token and session state and checks CSRF on writes. Employee role and status changes revoke affected sessions. [API contract](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/api-contract.md) · [Security design](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/security-design.md)
 
@@ -49,7 +50,8 @@ src/main/java/com/stockpurchaseorder/backend/
 ├── product/          # Product directory
 ├── supplier/         # Suppliers and supplier-specific offers
 ├── purchaseorder/    # Drafts, approval workflow, DTOs and controller
-└── receiving/        # Transactional receipts, inventory and movement queries
+├── receiving/        # Transactional receipts, inventory and movement queries
+└── reporting/        # Read-only dashboard and procurement projections
 src/main/resources/db/migration/  # Flyway V1–V8
 src/test/                        # JUnit, MockMvc and PostgreSQL integration tests
 docs/                            # Design, API contract, ERD and operations
@@ -57,15 +59,15 @@ docs/                            # Design, API contract, ERD and operations
 
 ## Verification and next work
 
-Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
+On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
-Backend CI: [receiving implementation](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46152902003). Receipt integration tests cover PostgreSQL persistence, over-receipt rejection, atomic stock updates, concurrent duplicate retries and authorization. Reporting and live metrics remain planned.
+Backend CI: [receiving implementation](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46152902003). Receipt integration tests cover PostgreSQL persistence, over-receipt rejection, atomic stock updates, concurrent duplicate retries and authorization. Reporting uses read-only repeatable-read transactions, SQL aggregation and saved order-line prices. [Reporting CI](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46256330536). Next: architecture/refactoring, security, performance and observability, isolated public demo and release verification.
 
 ## Cloud deployment and containerization
 
 GitHub Actions runs Maven verification. A multi-stage Dockerfile builds the JAR with JDK 21 and runs it with a non-root Java 21 runtime on Render. Netlify serves Angular and proxies API traffic to Render. Spring Data JPA and Hibernate connect the API to Supabase PostgreSQL, with Flyway managing the schema. Local Docker Desktop uses WSL 2 on Windows.
 
-Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the database and signing-key variables above. The published API returned `UP` and the Netlify CSRF proxy responded on 26 November 2026. The newest approval, delivery and inventory workflows still need a hosted browser check. [Cloud deployment](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/cloud-deployment.md)
+Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the database and signing-key variables above. The published API returned `UP` and the Netlify CSRF proxy responded on 26 November 2026. The latest procurement, reporting and UI changes still need a hosted browser check. [Cloud deployment](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/cloud-deployment.md)
 
 ## Documentation
 

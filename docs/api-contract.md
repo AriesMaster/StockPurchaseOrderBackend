@@ -1,6 +1,6 @@
 # StockFlow API contract
 
-**Current implementation: feature/auth-persistence, 28 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
+**Current implementation: feature/auth-persistence, 29 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
 
 ## Authentication
 
@@ -116,3 +116,16 @@ Example receipt request (the idempotency key is in the JSON body):
 A receipt accepts 1–100 distinct SKUs, positive integer quantities and a nonblank key up to 100 characters. The order must be approved or partially received. Each quantity must not exceed outstanding units. The response includes id, purchaseOrderId, recordedBy, recordedAt, orderStatusAfter, and lines with sku, quantity and outstandingQuantityAfter. An identical key and canonical SKU/quantity payload returns the original receipt; a different payload with that key returns 409. The transaction updates receipt, order lines, order status, inventory balance and stock movements together.
 
 Inventory rows include sku, productName, active and quantityOnHand. Movement rows include id, receiptId, purchaseOrderId, quantityChange, recordedAt and recordedBy. All lists return content, number, size, totalElements and totalPages. No stock issue or manual-adjustment endpoints are exposed.
+
+## Reporting
+
+Both endpoints require an authenticated active role and return 200 JSON. They do not mutate records.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/reporting/dashboard` | All-time order counts, active products, stock totals and recent activity |
+| `GET /api/reporting/procurement?from=2026-11-01&to=2026-11-29` | Date-filtered procurement and supplier totals |
+
+Dashboard fields: orders, drafts, approvals (pending), approved (awaiting first receipt), rejected, deliveries (approved plus partially received), partial, completed, inventory (active products), unitsOnHand (all balance units), outOfStock (active products with zero balance), receipts, employees (ADMIN only; otherwise null), committedValue, statuses (status/count pairs) and activity (type, orderId, supplierName, occurredAt, employeeId). Activity includes up to ten recent submissions, decisions and receipts; older receipts may have a null actor.
+
+Procurement fields: from, to, orders, deliveries, outstandingUnits, committedValue, receivedValue, outstandingValue, receiptsInPeriod, statuses and suppliers. Each supplier row contains supplierId, supplierName, orders and the three monetary totals. Dates are ISO local dates, inclusive in Africa/Johannesburg; the default is the last 30 days ending today, or 30 days ending the supplied end date. Ranges must be ordered, within 2000–2100, and at most 366 days inclusive (invalid ranges return 400). Orders are selected by creation date with current status and cumulative received quantities; receipt count is selected by actual receipt timestamp. Committed values include approved, partially received and received orders only. Values use saved line prices, not payments or invoices. CSV export is generated in Angular from the returned report, not a separate endpoint.

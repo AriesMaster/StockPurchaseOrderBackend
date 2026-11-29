@@ -1,12 +1,12 @@
 # Backend technical specification
 
-## Implementation checkpoint — 28 November 2026
+## Implementation checkpoint — 29 November 2026
 
-Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
+On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
 ## Purpose and scope
 
-StockFlow helps a small hardware store prepare supplier orders and keep a record of purchasing work. The application manages catalogues, orders, staged deliveries and on-hand stock.
+StockFlow helps a small hardware store prepare supplier orders and keep a record of purchasing work. The application manages catalogues, orders, staged deliveries, on-hand stock and reporting.
 
 ## Implemented behavior
 
@@ -21,6 +21,7 @@ StockFlow helps a small hardware store prepare supplier orders and keep a record
 | Approval | Separate submitter and reviewer, employee/time audit fields and required rejection reason. |
 | Receiving | Record partial/full receipts with idempotency, outstanding-unit checks and atomic stock updates. |
 | Inventory | Read searchable balances and paginated movement history. |
+| Reporting | Live dashboard, status counts, recent activity, supplier totals, date filters and CSV export. |
 
 ## Implemented order lifecycle
 
@@ -42,6 +43,7 @@ StockFlow helps a small hardware store prepare supplier orders and keep a record
 | Domain model | Validate line and lifecycle rules; persistence services enforce API state transitions. |
 | JPA/Hibernate and Flyway | Map current entities and apply versioned PostgreSQL schema migrations. |
 | Receipt/inventory services | Coordinate receipt, order quantities, stock balance and movements atomically using Spring JDBC. |
+| Reporting controller/service | Aggregate existing records in read-only repeatable-read transactions; return typed DTO projections. |
 
 ## Logical data model
 
@@ -71,6 +73,16 @@ Angular retains an uncertain receipt in session storage and retries the original
 
 ## Verification
 
-Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
+On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
 See [API contract](api-contract.md) and [database operations](database-operations.md).
+
+## Reporting definitions
+
+- Committed = saved ordered quantity × saved unit price for approved, partially received and received orders.
+- Received = saved received quantity × saved unit price for those orders.
+- Outstanding = saved remaining quantity × saved unit price for approved or partially received orders.
+- Date filtering uses inclusive South African creation dates, with separate receipt-date counts. Inventory metrics are current, independent of report dates.
+- Dashboard active-product and zero-stock counts exclude inactive catalogue entries; total on-hand units sum balances across products.
+- Reporting uses parameterized SQL and BigDecimal for monetary aggregates. The frontend shows loading/error states, explains metrics, and escapes CSV cells with formula-injection mitigation. No invoice/payment module exists.
+- Login recovery allows retrying workspace navigation after successful authentication. The original intermittent login cause was not established.

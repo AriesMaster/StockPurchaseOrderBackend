@@ -1,21 +1,21 @@
 # Stock and Purchase Order System Design
 
-## Implementation checkpoint — 28 November 2026
+## Implementation checkpoint — 29 November 2026
 
-Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
+On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
 ## Purpose and scope
 
-StockFlow is being built for a small hardware store that needs to record what it wants to buy, which supplier offers each item, what has arrived, what remains due and how deliveries change stock. The current implementation covers catalogue setup, draft editing and cancellation, approval, receipt recording and inventory tracking.
+StockFlow is being built for a small hardware store that needs to record what it wants to buy, which supplier offers each item, what has arrived, what remains due and how deliveries change stock. The current implementation covers catalogue setup, draft editing and cancellation, approval, receipt recording, inventory tracking and reporting.
 
 ## Architecture
 
 | Component | Current responsibility |
 |---|---|
-| Angular frontend | Authentication and protected workspace; employee, supplier and product directories; supplier catalogue management; purchase orders, approvals, deliveries and inventory workspaces. |
-| Spring Boot API | Login/session endpoints; employee and catalogue administration; product/supplier APIs; purchase-order workflow, transactional receipt recording and inventory queries. |
+| Angular frontend | Authentication and protected workspace; employee, supplier and product directories; supplier catalogue management; purchase orders, approvals, deliveries, inventory and reporting workspaces, with live role-specific dashboards. |
+| Spring Boot API | Login/session endpoints; employee and catalogue administration; product/supplier APIs; purchase-order workflow, transactional receipt recording, inventory queries and reporting projections. |
 | Spring Data JPA and Hibernate | Map users, products, suppliers, supplier offers and orders to PostgreSQL. |
-| Spring JDBC | Execute transactional receipt and inventory SQL using explicit locks and atomic updates. |
+| Spring JDBC | Execute transactional receipt and inventory SQL using explicit locks and atomic updates; read-only repeatable-read reporting queries. |
 | PostgreSQL | Store accounts, catalogues, orders, approvals, receipts, balances and movements. |
 
 ## Current purchase-order workflow
@@ -47,15 +47,15 @@ Submission checks active supplier offers and price snapshots. A different author
 
 ## Verification and next steps
 
-Local verification on 28 November 2026: Maven clean verify passed 130 backend tests; Angular production build and 141 Vitest tests passed. Local browser verification confirmed draft editing/cancellation, submission and approval by distinct employees, delivery queue and inventory reads. Partial/full receipt posting and rejection still need manual browser verification. Hosted workflows remain unverified.
+On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
-Next: manual rejection and receipt verification, reporting/live dashboards, cloud browser verification and demo isolation.
+Next: manual partial-receipt/rejection and report export/filter acceptance, code quality and architecture review, security hardening, performance and observability, demo isolation and cloud release verification.
 
 ## Detailed designs
 
 - [Physical data flow diagram](physical-dfd.md) for the implemented and planned browser/API/database paths.
-- [Backend technical specification](technical-specification.md) for current API responsibilities and future receipt behavior.
-- [Spring Boot API contract](api-contract.md) for current routes, role rules and planned endpoints.
+- [Backend technical specification](technical-specification.md) for current API responsibilities, receipt transactions and reporting behavior.
+- [Spring Boot API contract](api-contract.md) for current routes and role rules.
 - [Database design and ERD](database-design.md) for migrations V1–V8 and the receipt/inventory schema.
 - [Security design](security-design.md) for sessions, CSRF and current endpoint permissions.
 - [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
@@ -68,4 +68,8 @@ Spring Security validates short-lived JWT access tokens against persisted sessio
 
 Browser → Netlify Angular SPA → HTTPS API proxy → Render Docker Spring Boot → JDBC/TLS → Supabase PostgreSQL.
 
-Render health returned UP and the Netlify CSRF proxy response was verified on 26 November 2026. The latest approval and receiving changes passed local automated verification on 28 November; their hosted browser workflows remain unverified. See [cloud deployment and operations](cloud-deployment.md).
+Render health returned UP and the Netlify CSRF proxy response was verified on 26 November 2026. The reporting milestone passed local automated verification on 29 November; the latest hosted browser workflows remain unverified. See [cloud deployment and operations](cloud-deployment.md).
+
+## Reporting architecture and user experience
+
+Angular ReportingService retrieves aggregates from a dedicated Spring Boot ReportingController/ReportingService. The service uses SQL COUNT, SUM, JOIN and GROUP BY in read-only repeatable-read transactions against existing PostgreSQL tables. No reporting tables or new migrations are necessary. Dashboards tailor visible metrics and quick actions by role; the backend restricts employee counts to administrators. All four roles may read business-wide reports. Current order status and cumulative receipts are not historical as-of snapshots. CSV serialization is client-side with formula-like text neutralized. Public pages describe the implemented workflow; employee access still requires an assigned account.

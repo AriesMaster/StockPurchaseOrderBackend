@@ -2,7 +2,7 @@
 
 ## Applied schema migrations
 
-Flyway V1–V8 define the current feature-branch schema. All eight migrations passed PostgreSQL integration verification; the latest local application reads inventory from Supabase.
+Flyway V1–V8 define the current feature-branch schema. All eight migrations passed PostgreSQL integration verification on 29 November; the latest local application reads inventory and reporting data from Supabase.
 
 | Version | Schema change |
 |---|---|
@@ -66,3 +66,7 @@ JPA/Hibernate mappings and repositories support users/sessions, products, suppli
 The receiving service creates one stock movement per receipt line in the same transaction. The unique receipt/SKU constraint prevents duplicate movements. The order-line quantity constraint enforces the upper bound.
 
 See [database operations](database-operations.md), [technical specification](technical-specification.md) and [API contract](api-contract.md).
+
+## Reporting projections
+
+Reporting does not add entities or migrations. Existing purchase_order, purchase_order_line and supplier records supply order counts and historical price snapshots; receipt timestamps supply receipt activity/counts; product and inventory_balance supply current availability. Aggregates run in read-only repeatable-read transactions so each response uses a consistent snapshot. No persisted report tables, financial payments or historical inventory snapshots are included.

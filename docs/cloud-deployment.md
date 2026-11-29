@@ -1,6 +1,6 @@
 # Cloud deployment and operations
 
-**Status:** Netlify published the Angular development preview from feature/auth-ui; Render deployed feature/auth-persistence, and its public Actuator health endpoint returned UP on 26 November 2026. The Netlify CSRF proxy response was also verified. The 28 November test and build results cover approval, receiving and inventory locally. A hosted browser walkthrough remains pending.
+**Status:** Netlify published the Angular development preview from feature/auth-ui; Render deployed feature/auth-persistence, and its public Actuator health endpoint returned UP on 26 November 2026. The Netlify CSRF proxy response was also verified. The 29 November test and build results cover approval, receiving, inventory and reporting locally; later UI and public shell updates passed frontend CI. A hosted browser walkthrough remains pending.
 
 - Frontend: https://stockflow-management.netlify.app/
 - Backend health: https://stockflow-backend-5cke.onrender.com/actuator/health
@@ -25,11 +25,13 @@ Render requires SPRING_PROFILES_ACTIVE=cloud, STOCKFLOW_DB_URL, STOCKFLOW_DB_USE
 
 ## Verification and limitations
 
-- Local backend verification on 28 November: Maven clean verify passed 130 tests and packaged the JAR.
-- Local frontend verification on 28 November: Angular production build succeeded and 141 Vitest tests passed.
+- Local backend verification on 29 November: Maven clean verify passed 132 tests and packaged the JAR.
+- Local frontend verification on 29 November: Angular production build succeeded and 145 Vitest tests passed at the reporting milestone. Later UI and homepage/navigation CI passed.
 - Isolated PostgreSQL: Flyway V1–V8 validated; verify the latest Supabase migration history before release.
 - Cloud health and Netlify CSRF proxy: verified on 26 November.
-- Pending: verify deployment of the latest approval, receiving and inventory workflows, then exercise cloud login and role permissions in a browser.
+- Pending: verify deployment of the latest approval, receiving, inventory, reporting and UI workflows, then exercise cloud login and role permissions in a browser.
 - Isolated accounts for public demo access are planned.
 - Free Render instances may sleep and introduce cold-start delays.
 - GitHub Actions verifies builds/tests separately from Docker packaging; check the current run before promoting changes.
+
+Latest frontend homepage/header/footer CI: https://github.com/AriesMaster/StockPurchaseOrderFrontend/actions/runs/46260616819. CI success does not prove deployment or hosted browser acceptance. Keep public demo access disabled until isolated and verified.

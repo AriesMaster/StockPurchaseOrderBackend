@@ -13,7 +13,7 @@ flowchart LR
     UI -->|Status, records and order totals| Staff
 ```
 
-Current flows include authentication/session management, employee administration, supplier and product maintenance, supplier-specific product offers, and draft creation/edit/cancellation, approval, delivery receipts and inventory.
+Current flows include authentication/session management, employee administration, supplier and product maintenance, supplier-specific product offers, and draft creation/edit/cancellation, approval, delivery receipts, inventory and reporting.
 
 - ADMIN manages employees, suppliers, products and supplier offers.
 - All active roles can read suppliers, products, offers and purchase orders.
@@ -49,6 +49,21 @@ A receipt updates order quantities, inventory balances and stock movements atomi
 
 Browser → Netlify Angular SPA → HTTPS API proxy → Render Docker Spring Boot → JDBC/TLS → Supabase PostgreSQL.
 
-Backend health and the Netlify CSRF response were verified on 26 November 2026. On 28 November both local builds passed. A hosted walkthrough of the latest workflows remains pending.
+Backend health and the Netlify CSRF response were verified on 26 November 2026. On 29 November the reporting milestone passed both local builds and automated tests. A hosted walkthrough of the latest workflows remains pending.
 
 [System design](system-design.md) · [API contract](api-contract.md)
+
+## Reporting data flow
+
+```mermaid
+flowchart LR
+    Staff[Active employee] -->|Date filters or refresh| UI[Angular dashboard / reports]
+    UI -->|Authenticated GET| API[Reporting controller]
+    API -->|Read-only repeatable-read transaction| SQL[Reporting service / JDBC]
+    SQL -->|Aggregates and activity queries| DB[(PostgreSQL)]
+    DB -->|Counts and monetary totals| SQL
+    SQL -->|Typed JSON projections| UI
+    UI -->|Charts, tables and CSV| Staff
+```
+
+The API reads existing order lines, suppliers, receipts, stock balances and product status. Employee count is restricted to ADMIN. CSV files are assembled in the browser from fetched report data; exports do not mutate the database.

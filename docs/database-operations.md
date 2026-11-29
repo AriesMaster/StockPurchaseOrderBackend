@@ -1,6 +1,6 @@
 # Database setup and operations
 
-## Current migration checkpoint — 28 November 2026
+## Current migration checkpoint — 29 November 2026
 
 The active backend branch contains Flyway V1–V8. All eight passed isolated PostgreSQL verification. Do not edit or reorder applied migrations.
 
@@ -45,12 +45,14 @@ SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' ORDER B
 
 Expect V1 through V8 to report success = true. Review the `rowsecurity` flag for the application tables and the Flyway history table. Restart and check http://localhost:8080/actuator/health for UP.
 
-## Verification record — 28 November 2026
+## Verification record — 29 November 2026
 
-- Maven clean verify: 130 tests passed, including PostgreSQL receipt transactions.
-- Angular local browser: approval and inventory reads confirmed; manual delivery posting remains pending.
+- Maven clean verify: 132 tests passed, including PostgreSQL receipt transactions and reporting aggregates.
+- Angular local browser: independent approval, full delivery posting, stock reconciliation and reporting totals confirmed. Partial receipt and rejection checks remain pending.
 - Query the migration history above to independently confirm V8 on Supabase.
 - HikariCP connection-validation warnings should be reviewed before release; do not change the pool blindly.
 - Keep test configuration isolated and secrets out of source control.
 
 The development database connection currently uses a privileged role. RLS is not a substitute for application authorization. Review least-privilege credentials, production TLS verification, latest cloud deployment and browser workflows before a public release.
+
+Reporting reuses V1–V8 and needs no schema changes. Before production, measure aggregate query plans on realistic volumes and review index needs rather than adding speculative indexes.
