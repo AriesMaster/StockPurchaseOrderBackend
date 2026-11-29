@@ -412,6 +412,40 @@ class PostgresMigrationTest {
         return new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest(key,java.util.List.of(
             new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line(sku,quantity)));
     }
+    @Autowired com.stockpurchaseorder.backend.reporting.ReportingService reporting;
+
+    @Test void reportsCommittedAndReceivedValuesWithoutCountingDrafts(){
+        var f=receivingFixture(5);
+        receiving.receive(f.orderId(),f.actor(),receipt("reporting",f.sku(),2));
+        long supplier=jdbc.queryForObject("select supplier_id from purchase_order where id=?",Long.class,f.orderId());
+        var day=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Johannesburg"));
+        // A second draft for this supplier must not contribute committed value.
+        purchaseOrders.create(new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest(supplier,
+            java.util.List.of(new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest.Line(f.sku(),3))));
+        var report=reporting.procurement(day,day);
+        var row=report.suppliers().stream().filter(s->s.supplierId()==supplier).findFirst().orElseThrow();
+        assertEquals(2,row.orders());
+        assertEquals(0,new java.math.BigDecimal("50").compareTo(row.committedValue()));
+        assertEquals(0,new java.math.BigDecimal("20").compareTo(row.receivedValue()));
+        assertEquals(0,new java.math.BigDecimal("30").compareTo(row.outstandingValue()));
+        assertTrue(report.receiptsInPeriod()>=1);
+        assertTrue(report.outstandingUnits()>=3);
+        assertTrue(reporting.procurement(day.minusDays(2),day.minusDays(1)).suppliers().stream().noneMatch(s->s.supplierId()==supplier));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->reporting.procurement(day,day.minusDays(1)));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,()->reporting.procurement(day.minusDays(366),day));
+    }
+    @Test void reportingEndpointsRequireAuthenticationAndRestrictEmployeeCount() throws Exception {
+        var mvc=mvc();
+        mvc.perform(get("/api/reporting/dashboard")).andExpect(status().isUnauthorized());
+        long admin=user(true),warehouse=user(true);
+        jdbc.update("update app_user set role='WAREHOUSE_OFFICER' where id=?",warehouse);
+        String a=sessions.create(admin).orElseThrow().accessToken(), w=sessions.create(warehouse).orElseThrow().accessToken();
+        mvc.perform(get("/api/reporting/dashboard").header("Authorization","Bearer "+a)).andExpect(status().isOk()).andExpect(jsonPath("$.employees").isNumber());
+        mvc.perform(get("/api/reporting/dashboard").header("Authorization","Bearer "+w)).andExpect(status().isOk()).andExpect(jsonPath("$.employees").doesNotExist());
+        mvc.perform(get("/api/reporting/procurement").header("Authorization","Bearer "+w).param("from","2026-11-29").param("to","2026-11-28")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/reporting/procurement").header("Authorization","Bearer "+w)).andExpect(status().isOk()).andExpect(jsonPath("$.suppliers").isArray());
+    }
+
     @Test void receivesPartialAndFullDeliveryExactlyOnce(){
         var f=receivingFixture(5);
         var first=receiving.receive(f.orderId(),f.actor(),receipt("first",f.sku(),2));
