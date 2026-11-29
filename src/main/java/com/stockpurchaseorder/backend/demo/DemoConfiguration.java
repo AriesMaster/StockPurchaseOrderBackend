@@ -21,7 +21,8 @@ public class DemoConfiguration {
     }
     @Bean
     SecurityFilterChain demoSecurity(HttpSecurity http, DemoDataset initializedDataset) throws Exception {
-        return http.sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        // No unsafe methods are permitted, including login or logout; avoid creating CSRF sessions.
+        return http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(a->a.requestMatchers(HttpMethod.GET,
