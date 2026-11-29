@@ -116,4 +116,16 @@ class EmployeeServiceTest {
                 () -> service.changeRole(1L, Role.APPROVER)).getStatusCode());
         verifyNoInteractions(sessions);
     }
+
+    @Test
+    void protectsAllPublishedDemoAccounts() {
+        var buyer=new AppUser("buyer@stockflow-demo.example",Role.PURCHASING_OFFICER);
+        buyer.activate(HASH);
+        when(users.findById(2L)).thenReturn(Optional.of(buyer));
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->service.changeStatus(2L,false)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->service.changeRole(2L,Role.APPROVER)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,()->service.create(
+            new CreateEmployeeRequest("buyer@stockflow-demo.example",Role.PURCHASING_OFFICER,PASSWORD))).getStatusCode());
+        verifyNoInteractions(sessions);
+    }
 }

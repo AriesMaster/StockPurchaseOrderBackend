@@ -539,4 +539,33 @@ class PostgresMigrationTest {
         jdbc.update("update product set unit_price=130.00 where sku=?",sku);
         assertEquals(new java.math.BigDecimal("230.00"),purchaseOrders.get(response.id()).total());
     }
+
+    @Autowired org.springframework.transaction.PlatformTransactionManager demoTransactionManager;
+
+    @Test
+    void restoresOnlyReservedDemoAccountsAndPreservesOtherRecords() {
+        new org.springframework.transaction.support.TransactionTemplate(demoTransactionManager).executeWithoutResult(tx->{
+            long privateId=user(true);
+            var privateHash=jdbc.queryForObject("select password_hash from app_user where id=?",String.class,privateId);
+            var provisioner=new DemoAccountProvisioner(jdbc,passwords);
+            provisioner.restore();
+            for(var entry:DemoAccounts.ROLES.entrySet()){
+                var row=jdbc.queryForMap("select id,password_hash,role,enabled from app_user where email=?",entry.getKey());
+                assertEquals(entry.getValue().name(),row.get("role"));
+                assertEquals(true,row.get("enabled"));
+                assertTrue(passwords.matches(DemoAccounts.PASSWORD,(String)row.get("password_hash")));
+                // Demo access is disabled in the regular test profile.
+                assertTrue(sessions.create(((Number)row.get("id")).longValue()).isEmpty());
+            }
+            jdbc.update("update app_user set enabled=false,role='APPROVER',password_hash=? where email=?",
+                passwords.encode("changed-test-password"),"buyer@stockflow-demo.example");
+            provisioner.restore();
+            var buyer=jdbc.queryForMap("select role,enabled,password_hash from app_user where email='buyer@stockflow-demo.example'");
+            assertEquals("PURCHASING_OFFICER",buyer.get("role"));
+            assertEquals(true,buyer.get("enabled"));
+            assertTrue(passwords.matches(DemoAccounts.PASSWORD,(String)buyer.get("password_hash")));
+            assertEquals(privateHash,jdbc.queryForObject("select password_hash from app_user where id=?",String.class,privateId));
+            tx.setRollbackOnly();
+        });
+    }
 }
