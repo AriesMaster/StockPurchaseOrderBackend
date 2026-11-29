@@ -12,6 +12,8 @@ import java.util.UUID;
 
 @Component
 public class SessionJwtDecoder implements JwtDecoder {
+    @org.springframework.beans.factory.annotation.Value("${stockflow.demo.enabled:false}")
+    private boolean demoEnabled;
     private final AccessTokenService access;
     private final AuthSessionRepository sessions;
     private final AppUserRepository users;
@@ -32,7 +34,7 @@ public class SessionJwtDecoder implements JwtDecoder {
                 .filter(s -> s.getUserId().equals(id) && s.isActive(Instant.now()))
                 .orElseThrow(() -> new BadJwtException("Invalid session"));
         users.findById(id)
-                .filter(u -> u.isEnabled() && u.getRole().name().equals(jwt.getClaimAsString("role")))
+                .filter(u -> u.isEnabled() && (demoEnabled || !DemoAccounts.reserved(u.getEmail())) && u.getRole().name().equals(jwt.getClaimAsString("role")))
                 .orElseThrow(() -> new BadJwtException("Invalid account"));
         return jwt;
     }

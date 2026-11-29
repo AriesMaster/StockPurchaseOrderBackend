@@ -10,6 +10,8 @@ import java.util.Optional;
 
 @Service
 public class SessionService {
+    @org.springframework.beans.factory.annotation.Value("${stockflow.demo.enabled:false}")
+    private boolean demoEnabled;
     private final AuthSessionRepository sessions;
     private final RefreshTokenRepository tokens;
     private final AppUserRepository users;
@@ -35,7 +37,7 @@ public class SessionService {
     // Caller must authenticate credentials before invoking this method.
     @Transactional
     public Optional<Credentials> create(long userId) {
-        var user = users.findById(userId).filter(AppUser::isEnabled);
+        var user = users.findById(userId).filter(u -> u.isEnabled() && (demoEnabled || !DemoAccounts.reserved(u.getEmail())));
         if (user.isEmpty()) return Optional.empty();
         Instant now = Instant.now();
         var session = new AuthSession(userId, now);
@@ -65,7 +67,7 @@ public class SessionService {
             return Optional.empty();
         }
         if (!token.isActive(now)) return Optional.empty();
-        var user = users.findById(session.getUserId()).filter(AppUser::isEnabled);
+        var user = users.findById(session.getUserId()).filter(u -> u.isEnabled() && (demoEnabled || !DemoAccounts.reserved(u.getEmail())));
         if (user.isEmpty()) {
             session.revoke(now);
             return Optional.empty();

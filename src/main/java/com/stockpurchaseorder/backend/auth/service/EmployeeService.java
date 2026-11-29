@@ -43,6 +43,8 @@ public class EmployeeService {
         if (request.role() == Role.ADMIN)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Additional administrator provisioning is not supported");
         String email = AppUser.normalizeEmail(request.email());
+        if (DemoAccounts.reserved(email))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Shared demo accounts are reserved");
         if (users.existsByEmail(email))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         var user = new AppUser(email, request.role());
@@ -78,6 +80,8 @@ public class EmployeeService {
     private AppUser mutableEmployee(long id) {
         var user = users.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+        if (DemoAccounts.reserved(user.getEmail()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Shared demo accounts are protected; create a sample employee to test changes");
         if (user.getRole() == Role.ADMIN)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator account is protected");
         return user;

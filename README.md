@@ -81,3 +81,7 @@ Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the databas
 - [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
 
 See [LICENSE](LICENSE).
+
+## Public portfolio demo (opt-in)
+
+[Demo access and credential restoration](docs/public-demo.md). Disabled by default; enable only on a wholly fictional hosted dataset.
