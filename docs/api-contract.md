@@ -14,6 +14,8 @@
 
 Invitation acceptance, password reset, public registration and self-service account creation are not currently exposed.
 
+`GET /api/demo/status` is public, returns HTTP 200 with `{ "enabled": true|false }`, and uses `Cache-Control: no-store`. The frontend shows the four public demo credentials only when enabled. Ordinary login/CSRF/session flow remains unchanged. Reserved identities cannot be created through employee provisioning or reassigned/deactivated (403). The startup provisioner restores their credentials when needed; there is no public reset endpoint.
+
 ## Employee administration
 
 All employee endpoints require ADMIN.
@@ -129,3 +131,9 @@ Both endpoints require an authenticated active role and return 200 JSON. They do
 Dashboard fields: orders, drafts, approvals (pending), approved (awaiting first receipt), rejected, deliveries (approved plus partially received), partial, completed, inventory (active products), unitsOnHand (all balance units), outOfStock (active products with zero balance), receipts, employees (ADMIN only; otherwise null), committedValue, statuses (status/count pairs) and activity (type, orderId, supplierName, occurredAt, employeeId). Activity includes up to ten recent submissions, decisions and receipts; older receipts may have a null actor.
 
 Procurement fields: from, to, orders, deliveries, outstandingUnits, committedValue, receivedValue, outstandingValue, receiptsInPeriod, statuses and suppliers. Each supplier row contains supplierId, supplierName, orders and the three monetary totals. Dates are ISO local dates, inclusive in Africa/Johannesburg; the default is the last 30 days ending today, or 30 days ending the supplied end date. Ranges must be ordered, within 2000–2100, and at most 366 days inclusive (invalid ranges return 400). Orders are selected by creation date with current status and cumulative received quantities; receipt count is selected by actual receipt timestamp. Committed values include approved, partially received and received orders only. Values use saved line prices, not payments or invoices. CSV export is generated in Angular from the returned report, not a separate endpoint.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](engineering-evidence.md) and [public demo](public-demo.md).

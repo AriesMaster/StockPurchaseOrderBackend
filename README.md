@@ -61,7 +61,7 @@ docs/                            # Design, API contract, ERD and operations
 
 On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
-Backend CI: [receiving implementation](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46152902003). Receipt integration tests cover PostgreSQL persistence, over-receipt rejection, atomic stock updates, concurrent duplicate retries and authorization. Reporting uses read-only repeatable-read transactions, SQL aggregation and saved order-line prices. [Reporting CI](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46256330536). Next: architecture/refactoring, security, performance and observability, isolated public demo and release verification.
+Backend CI: [receiving implementation](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46152902003). Receipt integration tests cover PostgreSQL persistence, over-receipt rejection, atomic stock updates, concurrent duplicate retries and authorization. Reporting uses read-only repeatable-read transactions, SQL aggregation and saved order-line prices. [Reporting CI](https://github.com/AriesMaster/StockPurchaseOrderBackend/actions/runs/46256330536). Next: architecture/refactoring, security, performance and observability, public demo acceptance and stable release verification.
 
 ## Cloud deployment and containerization
 
@@ -85,3 +85,9 @@ See [LICENSE](LICENSE).
 ## Public portfolio demo (opt-in)
 
 [Demo access and credential restoration](docs/public-demo.md). Disabled by default; enable only on a wholly fictional hosted dataset.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](docs/engineering-evidence.md) and [public demo](docs/public-demo.md).

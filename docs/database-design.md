@@ -70,3 +70,11 @@ See [database operations](database-operations.md), [technical specification](tec
 ## Reporting projections
 
 Reporting does not add entities or migrations. Existing purchase_order, purchase_order_line and supplier records supply order counts and historical price snapshots; receipt timestamps supply receipt activity/counts; product and inventory_balance supply current availability. Aggregates run in read-only repeatable-read transactions so each response uses a consistent snapshot. No persisted report tables, financial payments or historical inventory snapshots are included.
+
+The hosted Flyway history screenshot on 29 November confirms versions 1–8 all succeeded. The supplied schema export contains 13 application tables and the Flyway history table. Composite foreign keys remain defined by the original migrations; the simplified ERD is a logical relationship view, not an executable schema. No new migration was needed for demo credential recovery.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](engineering-evidence.md) and [public demo](public-demo.md).

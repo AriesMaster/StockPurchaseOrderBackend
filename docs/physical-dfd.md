@@ -67,3 +67,9 @@ flowchart LR
 ```
 
 The API reads existing order lines, suppliers, receipts, stock balances and product status. Employee count is restricted to ADMIN. CSV files are assembled in the browser from fetched report data; exports do not mutate the database.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](engineering-evidence.md) and [public demo](public-demo.md).

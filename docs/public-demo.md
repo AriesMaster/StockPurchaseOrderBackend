@@ -19,4 +19,8 @@ Restart the backend with demo access enabled to restore any altered reserved pas
 
 Disable public access by setting STOCKFLOW_DEMO_ENABLED=false and restarting the backend; new demo sessions, refresh and existing bearer tokens are rejected. For permanent removal/revocation, disable the reserved users and revoke their sessions in the database. Keep ordinary administrator credentials private.
 
-Hosted acceptance: verify every public login, check role/status edits of baseline accounts return 403, create an ordinary sample employee, submit an order as buyer and approve as approver, receive as warehouse, verify stock/report totals. Confirm disable switch before publication. Do not claim the demo is live until these checks pass.
+Hosted acceptance: verify every public login, check role/status edits of baseline accounts return 403, create an ordinary sample employee, submit an order as buyer and approve as approver, receive as warehouse, verify stock/report totals. Confirm disable switch before publication. Hosted demo access is live; remaining checks are separate from initial login availability.
+
+## Hosted checkpoint — 29 November 2026
+
+The Render deployment of b24d6cc is live and the Netlify API proxy returned `{"enabled":true}`. Four reserved accounts are active with the expected roles; the owner reports successful login for all four roles and supplied a deployed administrator-directory screenshot. Existing employee/supplier emails inspected use test domains. The original employee accounts and all business data remain in the shared database; a full dataset reset is not implemented. See [engineering evidence](engineering-evidence.md) for reproducible checks.

@@ -49,7 +49,7 @@ Submission checks active supplier offers and price snapshots. A different author
 
 On 29 November 2026, local Maven verification passed 132 backend tests and the Angular production build and 145 frontend tests passed (277 total at the reporting milestone). All four role workspaces, live dashboard/report totals and full receipt-to-inventory reconciliation were verified locally. Order #4 was received in full (one HDW-002 unit, R65.00 committed and received, R0.00 outstanding). Order #5 was submitted for approval; its R89.99 is excluded from commitments while pending. The subsequent UI refinements passed CI and were visually checked; the homepage/header/footer update also passed CI, but its browser check remains pending. Manual rejection, partial receipts, date filtering, CSV downloads and hosted workflows still require acceptance checks.
 
-Next: manual partial-receipt/rejection and report export/filter acceptance, code quality and architecture review, security hardening, performance and observability, demo isolation and cloud release verification.
+Next: manual partial-receipt/rejection and report export/filter acceptance, code quality and architecture review, security hardening, performance and observability, hosted demo acceptance and stable release verification.
 
 ## Detailed designs
 
@@ -72,4 +72,10 @@ Render health returned UP and the Netlify CSRF proxy response was verified on 26
 
 ## Reporting architecture and user experience
 
-Angular ReportingService retrieves aggregates from a dedicated Spring Boot ReportingController/ReportingService. The service uses SQL COUNT, SUM, JOIN and GROUP BY in read-only repeatable-read transactions against existing PostgreSQL tables. No reporting tables or new migrations are necessary. Dashboards tailor visible metrics and quick actions by role; the backend restricts employee counts to administrators. All four roles may read business-wide reports. Current order status and cumulative receipts are not historical as-of snapshots. CSV serialization is client-side with formula-like text neutralized. Public pages describe the implemented workflow; employee access still requires an assigned account.
+Angular ReportingService retrieves aggregates from a dedicated Spring Boot ReportingController/ReportingService. The service uses SQL COUNT, SUM, JOIN and GROUP BY in read-only repeatable-read transactions against existing PostgreSQL tables. No reporting tables or new migrations are necessary. Dashboards tailor visible metrics and quick actions by role; the backend restricts employee counts to administrators. All four roles may read business-wide reports. Current order status and cumulative receipts are not historical as-of snapshots. CSV serialization is client-side with formula-like text neutralized. Public pages describe the implemented workflow; employee access uses assigned or opt-in shared demo accounts.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](engineering-evidence.md) and [public demo](public-demo.md).
