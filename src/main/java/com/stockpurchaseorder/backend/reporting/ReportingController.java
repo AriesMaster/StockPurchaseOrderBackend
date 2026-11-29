@@ -12,7 +12,7 @@ public class ReportingController {
 
     @GetMapping("/dashboard")
     public ReportingService.Dashboard dashboard(Authentication actor){
-        return reporting.dashboard(actor.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")));
+        return reporting.dashboard(actor!=null && actor.getAuthorities().stream().anyMatch(a->a.getAuthority().equals("ROLE_ADMIN")));
     }
     @GetMapping("/procurement")
     public ReportingService.Procurement procurement(
