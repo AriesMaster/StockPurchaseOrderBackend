@@ -2,7 +2,7 @@
 
 Keep the existing Netlify, Render and Supabase services. Only enable public access if **all records in the hosted database are fictional and intended to be public**, including existing employee emails and supplier contacts. An administrator can inspect and modify business records and manage ordinary employee accounts. Never enable this on a real/private employee database.
 
-On Render set `STOCKFLOW_DEMO_ENABLED=true` (Spring relaxed binding for stockflow.demo.enabled), then deploy the verified feature/auth-persistence branch. The startup runner creates or restores the four reserved accounts, without deleting business data or changing unrelated accounts. The login screen shows the public details only when GET /api/demo/status reports enabled. Deploy the verified feature/auth-ui branch on Netlify.
+On Render set `STOCKFLOW_DEMO_ENABLED=true` (Spring relaxed binding for stockflow.demo.enabled), then deploy the verified main branch. The startup runner creates or restores the four reserved accounts, without deleting business data or changing unrelated accounts. The login screen shows the public details only when GET /api/demo/status reports enabled. Deploy the verified main branch on Netlify.
 
 All four accounts intentionally share the public password **StockFlowDemo2026!**:
 
