@@ -2,7 +2,7 @@
 
 ## Current migration checkpoint — 29 November 2026
 
-The active backend branch contains Flyway V1–V8. All eight passed isolated PostgreSQL verification. Do not edit or reorder applied migrations.
+The `main` branch contains Flyway V1–V8. All eight passed isolated PostgreSQL verification. Do not edit or reorder applied migrations.
 
 | Version | Change |
 |---|---|
@@ -32,7 +32,7 @@ Restart the IDE after changing persistent Windows user variables. Never print or
 
 ## Startup and migrations
 
-Run `.\mvnw.cmd spring-boot:run` on Windows. Flyway applies V1–V8 to a fresh feature-branch database; Hibernate uses ddl-auto=validate. HikariCP maximum pool size is 3, minimum idle 1.
+Run `.\mvnw.cmd spring-boot:run` on Windows. Flyway applies V1–V8 to a fresh development database; Hibernate uses ddl-auto=validate. HikariCP maximum pool size is 3, minimum idle 1.
 
 After initial migration, stop the backend and run the [history security script](../scripts/database/secure_flyway_history.sql) as the database owner in a transaction outside Flyway. This enables RLS and revokes direct client privileges on Flyway's history table. The script is separate from schema migrations to avoid migration-history lock conflicts. Repeat the administration step for new databases.
 
