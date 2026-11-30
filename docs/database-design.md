@@ -2,7 +2,7 @@
 
 ## Applied schema migrations
 
-Flyway V1–V8 define the current feature-branch schema. All eight migrations passed PostgreSQL integration verification on 29 November; the latest local application reads inventory and reporting data from Supabase.
+Flyway V1–V8 define the current `main` schema. All eight migrations passed PostgreSQL integration verification on 29 November; the latest local application reads inventory and reporting data from Supabase.
 
 | Version | Schema change |
 |---|---|
