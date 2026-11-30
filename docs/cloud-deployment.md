@@ -1,6 +1,6 @@
 # Cloud deployment and operations
 
-**Status:** Netlify published the Angular development preview from feature/auth-ui; Render deployed feature/auth-persistence, and its public Actuator health endpoint returned UP on 26 November 2026. The Netlify CSRF proxy response was also verified. The 29 November test and build results cover approval, receiving, inventory and reporting locally; later UI and public shell updates passed frontend CI. A hosted browser walkthrough remains pending.
+**Status (30 November 2026):** Both repositories were consolidated into `main` after successful Java and Angular CI checks. Netlify published frontend commit `d046b0a` from `main`. Render was configured to deploy `main`; the public Actuator health endpoint returned UP and live application access was confirmed. The deployed Render commit and a complete hosted business-workflow walkthrough remain to be independently verified.
 
 - Frontend: https://stockflow-management.netlify.app/
 - Backend health: https://stockflow-backend-5cke.onrender.com/actuator/health
@@ -17,7 +17,7 @@ flowchart LR
 
 ## Build and runtime
 
-Netlify uses Node 26.13.0, npm run build and dist/stock-purchase-order-frontend/browser. The feature branch netlify.toml routes /api/* to Render before the SPA fallback. Render builds a multi-stage Docker image with Maven and Java 21 JDK, then runs the executable JAR on Java 21 JRE as a non-root user. The cloud profile uses Render's PORT, disables public OpenAPI documentation and exposes Actuator health. Local Docker Desktop uses WSL 2.
+Netlify uses Node 26.13.0, npm run build and dist/stock-purchase-order-frontend/browser. The `main` branch's netlify.toml routes /api/* to Render before the SPA fallback. Render builds a multi-stage Docker image with Maven and Java 21 JDK, then runs the executable JAR on Java 21 JRE as a non-root user. The cloud profile uses Render's PORT, disables public OpenAPI documentation and exposes Actuator health. Local Docker Desktop uses WSL 2.
 
 ## Configuration
 
