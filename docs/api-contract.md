@@ -1,6 +1,6 @@
 # StockFlow API contract
 
-**Current implementation: feature/auth-persistence, 29 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
+**Current implementation: main, 29 November 2026.** Business requests use JSON. Protected API calls require a Bearer access token. Unsafe methods, including login and business mutations, require a CSRF token. The Angular app calls the API through the same-origin /api/* proxy.
 
 ## Authentication
 
