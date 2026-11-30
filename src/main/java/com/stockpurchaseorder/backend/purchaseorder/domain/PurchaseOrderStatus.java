@@ -1,5 +1,5 @@
 package com.stockpurchaseorder.backend.purchaseorder.domain;
 
 public enum PurchaseOrderStatus {
-    DRAFT, APPROVED, PARTIALLY_RECEIVED, RECEIVED, CANCELLED
+    DRAFT, PENDING_APPROVAL, REJECTED, APPROVED, PARTIALLY_RECEIVED, RECEIVED, CANCELLED
 }

@@ -1,8 +1,6 @@
 # Cloud deployment and operations
 
-This guide describes StockFlow on [`feature/auth-persistence`](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/cloud-deployment.md). For the original `main` code and design, see the [baseline version](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/46754bb0c9ab96d6708aa9bb2e3341d6729a8c17/docs/cloud-deployment.md).
-
-**Status:** Netlify published the Angular development preview from feature/auth-ui; Render deployed feature/auth-persistence, and its public Actuator health endpoint returned UP on 26 November 2026. The Netlify CSRF proxy response was also verified. The 27 November test and build results cover the latest supplier catalogues and draft orders locally. A hosted browser walkthrough remains pending.
+**Status:** Netlify published the Angular development preview from feature/auth-ui; Render deployed feature/auth-persistence, and its public Actuator health endpoint returned UP on 26 November 2026. The Netlify CSRF proxy response was also verified. The 29 November test and build results cover approval, receiving, inventory and reporting locally; later UI and public shell updates passed frontend CI. A hosted browser walkthrough remains pending.
 
 - Frontend: https://stockflow-management.netlify.app/
 - Backend health: https://stockflow-backend-5cke.onrender.com/actuator/health
@@ -27,11 +25,19 @@ Render requires SPRING_PROFILES_ACTIVE=cloud, STOCKFLOW_DB_URL, STOCKFLOW_DB_USE
 
 ## Verification and limitations
 
-- Local backend verification on 27 November: Maven clean verify passed 122 tests and packaged the JAR.
-- Local frontend verification on 27 November: Angular production build succeeded and 123 Vitest tests passed.
-- Development PostgreSQL: Flyway V1–V6 validated locally.
+- Local backend verification on 29 November: Maven clean verify passed 132 tests and packaged the JAR.
+- Local frontend verification on 29 November: Angular production build succeeded and 145 Vitest tests passed at the reporting milestone. Later UI and homepage/navigation CI passed.
+- Isolated PostgreSQL: Flyway V1–V8 validated; verify the latest Supabase migration history before release.
 - Cloud health and Netlify CSRF proxy: verified on 26 November.
-- Pending: deploy and verify the latest supplier catalogue/product/order workflows, then exercise cloud login and role permissions in a browser.
-- Isolated accounts for public demo access are planned.
+- Pending: verify deployment of the latest approval, receiving, inventory, reporting and UI workflows, then exercise cloud login and role permissions in a browser.
+- Four protected public role accounts are enabled on the hosted sample dataset.
 - Free Render instances may sleep and introduce cold-start delays.
 - GitHub Actions verifies builds/tests separately from Docker packaging; check the current run before promoting changes.
+
+Latest frontend homepage/header/footer CI: https://github.com/AriesMaster/StockPurchaseOrderFrontend/actions/runs/46260616819. CI success does not prove deployment or hosted browser acceptance. Public demo is opt-in; never enable it on private data.
+
+## Recruiter readiness checkpoint — 29 November 2026
+
+29 November 2026 recruiter checkpoint: backend Maven verification passed 134 tests (zero failures, errors or skips); latest Angular CI passed 150 tests in 24 files and production build. The earlier local frontend screenshot records 148 passing tests before the successful pull. Render and Netlify published backend b24d6cc and frontend 1ab9f57 respectively. Hosted demo status returned enabled=true, four reserved accounts were confirmed active in PostgreSQL, and all four hosted logins were confirmed by the project owner. Full hosted lifecycle, partial receipt, rejection, report exports and security/performance review remain outstanding.
+
+See [engineering evidence](engineering-evidence.md) and [public demo](public-demo.md).
