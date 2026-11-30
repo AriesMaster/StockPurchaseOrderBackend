@@ -58,7 +58,7 @@ Next: manual partial-receipt/rejection and report export/filter acceptance, code
 - [Spring Boot API contract](api-contract.md) for current routes and role rules.
 - [Database design and ERD](database-design.md) for migrations V1–V8 and the receipt/inventory schema.
 - [Security design](security-design.md) for sessions, CSRF and current endpoint permissions.
-- [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
+- [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/main)
 
 ## Authentication and authorization
 
