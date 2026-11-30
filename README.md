@@ -2,9 +2,9 @@
 
 StockFlow’s Java 21 and Spring Boot API manages a hardware store’s procurement lifecycle: supplier catalogues, purchase orders, approval, delivery receipts, inventory and live reporting. Each order records one supplier and the agreed price of every item.
 
-This guide describes the `feature/auth-persistence` branch.
+This guide describes the `main` branch, the stable production branch.
 
-[Portfolio case study](https://thabo.netlify.app/stockflow.html) · [Development preview](https://stockflow-management.netlify.app/) · [API health](https://stockflow-backend-5cke.onrender.com/actuator/health) · [Angular workspace](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
+[Portfolio case study](https://thabo.netlify.app/stockflow.html) · [Live demo](https://stockflow-management.netlify.app/) · [API health](https://stockflow-backend-5cke.onrender.com/actuator/health) · [Angular workspace](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/main)
 
 ## Procurement workflow
 
@@ -25,21 +25,21 @@ A draft accepts one active supplier and 1–100 distinct SKUs with positive whol
 | `/api/inventory` and `/api/inventory/{sku}/movements` | Search stock balances and movement history | All active roles read. |
 | `/api/reporting/dashboard`, `/api/reporting/procurement` | Live metrics, status counts, activity and date-filtered supplier commitments | All active roles read; employee count is ADMIN-only. |
 
-The four roles are `ADMIN`, `PURCHASING_OFFICER`, `APPROVER` and `WAREHOUSE_OFFICER`. Passwords use Argon2id. Spring Security validates token and session state and checks CSRF on writes. Employee role and status changes revoke affected sessions. [API contract](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/api-contract.md) · [Security design](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/security-design.md)
+The four roles are `ADMIN`, `PURCHASING_OFFICER`, `APPROVER` and `WAREHOUSE_OFFICER`. Passwords use Argon2id. Spring Security validates token and session state and checks CSRF on writes. Employee role and status changes revoke affected sessions. [API contract](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/main/docs/api-contract.md) · [Security design](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/main/docs/security-design.md)
 
 ## Getting started
 
-Use JDK 21 and the Maven wrapper. For a local application run, set `STOCKFLOW_DB_URL`, `STOCKFLOW_DB_USERNAME`, `STOCKFLOW_DB_PASSWORD` and `STOCKFLOW_JWT_SECRET_BASE64`. The signing key is Base64-encoded and must decode to at least 32 bytes. The test suite uses isolated H2 and Docker-backed PostgreSQL 17. Start Docker before running Maven verification. [Database setup](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/database-operations.md)
+Use JDK 21 and the Maven wrapper. For a local application run, set `STOCKFLOW_DB_URL`, `STOCKFLOW_DB_USERNAME`, `STOCKFLOW_DB_PASSWORD` and `STOCKFLOW_JWT_SECRET_BASE64`. The signing key is Base64-encoded and must decode to at least 32 bytes. The test suite uses isolated H2 and Docker-backed PostgreSQL 17. Start Docker before running Maven verification. [Database setup](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/main/docs/database-operations.md)
 
 ```powershell
 git clone https://github.com/AriesMaster/StockPurchaseOrderBackend.git
 cd StockPurchaseOrderBackend
-git switch feature/auth-persistence
+git switch main
 .\mvnw.cmd clean verify
 .\mvnw.cmd spring-boot:run
 ```
 
-On Linux or macOS, use `./mvnw`. The local health endpoint is `http://localhost:8080/actuator/health`. The cloud profile disables public OpenAPI. See the [documented routes and payloads](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/api-contract.md).
+On Linux or macOS, use `./mvnw`. The local health endpoint is `http://localhost:8080/actuator/health`. The cloud profile disables public OpenAPI. See the [documented routes and payloads](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/main/docs/api-contract.md).
 
 ## Repository structure
 
@@ -67,7 +67,7 @@ Backend CI: [receiving implementation](https://github.com/AriesMaster/StockPurch
 
 GitHub Actions runs Maven verification. A multi-stage Dockerfile builds the JAR with JDK 21 and runs it with a non-root Java 21 runtime on Render. Netlify serves Angular and proxies API traffic to Render. Spring Data JPA and Hibernate connect the API to Supabase PostgreSQL, with Flyway managing the schema. Local Docker Desktop uses WSL 2 on Windows.
 
-Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the database and signing-key variables above. The published API returned `UP` and the Netlify CSRF proxy responded on 26 November 2026. The latest procurement, reporting and UI changes still need a hosted browser check. [Cloud deployment](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/feature/auth-persistence/docs/cloud-deployment.md)
+Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the database and signing-key variables above. On 30 November 2026 both repositories were merged into `main` after successful CI. Render was switched to `main`, its health endpoint returned `UP`, and live application access was confirmed. The deployed Render commit and complete hosted business-workflow verification remain outstanding. [Cloud deployment](https://github.com/AriesMaster/StockPurchaseOrderBackend/blob/main/docs/cloud-deployment.md)
 
 ## Documentation
 
@@ -78,7 +78,7 @@ Render uses `SPRING_PROFILES_ACTIVE=cloud`, its provided `PORT`, and the databas
 - [Database design and ERD](docs/database-design.md)
 - [Database setup and operations](docs/database-operations.md)
 - [Physical DFD](docs/physical-dfd.md)
-- [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/feature/auth-ui)
+- [Angular frontend](https://github.com/AriesMaster/StockPurchaseOrderFrontend/tree/main)
 
 See [LICENSE](LICENSE).
 
