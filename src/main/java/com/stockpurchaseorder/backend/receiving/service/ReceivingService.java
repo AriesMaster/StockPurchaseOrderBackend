@@ -18,6 +18,7 @@ public class ReceivingService {
     public ReceivingService(JdbcTemplate jdbc){this.jdbc=jdbc;}
     private record Existing(long id,String fingerprint) {}
     private record Header(long id,long orderId,Long actor,Instant recordedAt,String status) {}
+    private record JoinedReceipt(Header header,ReceiptResponse.Line line) {}
     private record OrderLine(String sku,int ordered,int received) {}
 
     @Transactional
@@ -78,8 +79,33 @@ public class ReceivingService {
         if(jdbc.queryForObject("select count(*) from purchase_order where id=?",Long.class,orderId)==0)
             throw error(HttpStatus.NOT_FOUND,"Purchase order not found");
         long count=jdbc.queryForObject("select count(*) from receipt where purchase_order_id=?",Long.class,orderId);
-        var ids=jdbc.query("select id from receipt where purchase_order_id=? order by recorded_at desc,id desc limit ? offset ?",(rs,n)->rs.getLong(1),orderId,size,(long)page*size);
-        return new PageResponse<>(ids.stream().map(this::getReceipt).toList(),page,size,count,pages(count,size));
+        // Page receipt headers before joining lines so a multi-line receipt never splits across pages.
+        var joined = jdbc.query("""
+                with page_headers as (
+                    select id, purchase_order_id, recorded_by, recorded_at, order_status_after
+                    from receipt where purchase_order_id=?
+                    order by recorded_at desc, id desc limit ? offset ?
+                )
+                select h.id, h.purchase_order_id, h.recorded_by, h.recorded_at,
+                       h.order_status_after, l.sku, l.quantity, l.outstanding_quantity_after
+                from page_headers h left join receipt_line l on l.receipt_id=h.id
+                order by h.recorded_at desc, h.id desc, l.sku
+                """, (rs,n) -> new JoinedReceipt(
+                    new Header(rs.getLong(1),rs.getLong(2),rs.getObject(3,Long.class),rs.getTimestamp(4).toInstant(),rs.getString(5)),
+                    rs.getString(6)==null ? null : new ReceiptResponse.Line(rs.getString(6),rs.getInt(7),rs.getInt(8))),
+                orderId,size,(long)page*size);
+        var headers = new LinkedHashMap<Long, Header>();
+        var lines = new LinkedHashMap<Long, List<ReceiptResponse.Line>>();
+        for (var row : joined) {
+            long id = row.header().id();
+            headers.putIfAbsent(id,row.header());
+            var receiptLines = lines.computeIfAbsent(id, ignored -> new ArrayList<>());
+            if (row.line()!=null) receiptLines.add(row.line());
+        }
+        var receipts = headers.values().stream()
+                .map(h -> new ReceiptResponse(h.id(),h.orderId(),h.actor(),h.recordedAt(),h.status(),List.copyOf(lines.get(h.id()))))
+                .toList();
+        return new PageResponse<>(receipts,page,size,count,pages(count,size));
     }
 
     private ReceiptResponse getReceipt(long id){
