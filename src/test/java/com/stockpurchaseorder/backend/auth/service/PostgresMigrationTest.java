@@ -465,6 +465,51 @@ class PostgresMigrationTest {
         assertEquals(f.actor(),last.recordedBy());
         assertEquals(last.id(),receiving.receive(f.orderId(),f.actor(),receipt("last",f.sku(),3)).id());
     }
+    @Test void receiptHistoryPagesCompleteReceiptsWithStableOrdering(){
+        var f=receivingFixture(8);
+        var first=receiving.receive(f.orderId(),f.actor(),receipt("page-first",f.sku(),1));
+        var second=receiving.receive(f.orderId(),f.actor(),receipt("page-second",f.sku(),2));
+        var third=receiving.receive(f.orderId(),f.actor(),receipt("page-third",f.sku(),5));
+        // Tie timestamps explicitly so the ID tie-breaker is exercised.
+        jdbc.update("update receipt set recorded_at=TIMESTAMPTZ '2026-01-01 00:00:00+00' where purchase_order_id=?",f.orderId());
+        var page=receiving.history(f.orderId(),0,2);
+        assertEquals(3,page.totalElements());
+        assertEquals(2,page.totalPages());
+        assertEquals(java.util.List.of(third.id(),second.id()),page.content().stream().map(x->x.id()).toList());
+        assertEquals(third.lines(),page.content().getFirst().lines());
+        assertEquals(third.recordedBy(),page.content().getFirst().recordedBy());
+        assertEquals(second.orderStatusAfter(),page.content().get(1).orderStatusAfter());
+        assertEquals(first.id(),receiving.history(f.orderId(),1,2).content().getFirst().id());
+        assertTrue(receiving.history(f.orderId(),2,2).content().isEmpty());
+        assertEquals(3,receiving.history(f.orderId(),2,2).totalElements());
+    }
+
+    @Test void receiptHistoryDoesNotSplitMultipleLinesAcrossPages(){
+        var f=receivingFixture(5);
+        long supplier=jdbc.queryForObject("select supplier_id from purchase_order where id=?",Long.class,f.orderId());
+        String otherSku="REC-"+java.util.UUID.randomUUID();
+        jdbc.update("insert into product(sku,name,unit_price) values (?,?,?)",otherSku,"Second product",new java.math.BigDecimal("10.00"));
+        jdbc.update("insert into supplier_product(supplier_id,sku,unit_price) values (?,?,?)",supplier,otherSku,new java.math.BigDecimal("10.00"));
+        var request=new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest(supplier,
+            java.util.List.of(new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest.Line(f.sku(),5),
+                new com.stockpurchaseorder.backend.purchaseorder.dto.CreatePurchaseOrderRequest.Line(otherSku,5)));
+        long order=purchaseOrders.create(request).id();
+        purchaseOrders.submit(order,user(true));purchaseOrders.decide(order,user(true),null);
+        var delivery=new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest("multi",java.util.List.of(
+            new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line(f.sku(),2),
+            new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest.Line(otherSku,3)));
+        var first=receiving.receive(order,f.actor(),delivery);
+        var second=receiving.receive(order,f.actor(),receipt("later",f.sku(),1));
+        jdbc.update("update receipt set recorded_at=TIMESTAMPTZ '2026-01-01 00:00:00+00' where purchase_order_id=?",order);
+        assertEquals(second.id(),receiving.history(order,0,1).content().getFirst().id());
+        var page=receiving.history(order,1,1);
+        assertEquals(2,page.totalElements());
+        assertEquals(1,page.content().size());
+        assertEquals(first.id(),page.content().getFirst().id());
+        assertEquals(first.lines(),page.content().getFirst().lines());
+        assertEquals(2,page.content().getFirst().lines().size());
+    }
+
     @Test void rejectsInvalidReceiptWithoutAnyStockChanges(){
         var f=receivingFixture(3);
         var bad=new com.stockpurchaseorder.backend.receiving.dto.ReceiptRequest("bad",java.util.List.of(
