@@ -12,6 +12,8 @@ A product has a SKU and a base price. Each supplier can offer the same product a
 
 A draft accepts one active supplier and 1–100 distinct SKUs with positive whole quantities. The API checks each product and offer, reads the price from that supplier’s catalogue and stores the product name and price on the order line. Later catalogue edits leave the saved total intact. Draft creation has no effect on inventory. Drafts can be edited or cancelled, then submitted for approval. An authorized reviewer other than the submitter approves or rejects the order. Approved orders accept partial or full deliveries; receipt recording updates stock and appends movements atomically.
 
+![StockFlow procurement lifecycle](docs/diagrams/procurement-lifecycle.svg)
+
 ## Implemented API
 
 | Resource | Operations | Permissions |
