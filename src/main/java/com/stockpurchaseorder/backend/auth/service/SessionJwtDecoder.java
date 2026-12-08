@@ -1,6 +1,6 @@
 package com.stockpurchaseorder.backend.auth.service;
 
-import com.stockpurchaseorder.backend.auth.persistence.AppUserRepository;
+import com.stockpurchaseorder.backend.auth.domain.Role;
 import com.stockpurchaseorder.backend.auth.persistence.AuthSessionRepository;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,12 +16,10 @@ public class SessionJwtDecoder implements JwtDecoder {
     private boolean demoEnabled;
     private final AccessTokenService access;
     private final AuthSessionRepository sessions;
-    private final AppUserRepository users;
 
-    public SessionJwtDecoder(AccessTokenService access, AuthSessionRepository sessions, AppUserRepository users) {
+    public SessionJwtDecoder(AccessTokenService access, AuthSessionRepository sessions) {
         this.access = access;
         this.sessions = sessions;
-        this.users = users;
     }
 
     @Override
@@ -30,12 +28,9 @@ public class SessionJwtDecoder implements JwtDecoder {
         Jwt jwt = access.decode(token);
         long id = Long.parseLong(jwt.getSubject());
         UUID sessionId = UUID.fromString(jwt.getClaimAsString("sid"));
-        sessions.findById(sessionId)
-                .filter(s -> s.getUserId().equals(id) && s.isActive(Instant.now()))
-                .orElseThrow(() -> new BadJwtException("Invalid session"));
-        users.findById(id)
-                .filter(u -> u.isEnabled() && (demoEnabled || !DemoAccounts.reserved(u.getEmail())) && u.getRole().name().equals(jwt.getClaimAsString("role")))
-                .orElseThrow(() -> new BadJwtException("Invalid account"));
+        sessions.findActiveAccountEmail(sessionId, id, Instant.now(), Role.valueOf(jwt.getClaimAsString("role")))
+                .filter(email -> demoEnabled || !DemoAccounts.reserved(email))
+                .orElseThrow(() -> new BadJwtException("Invalid session or account"));
         return jwt;
     }
 }

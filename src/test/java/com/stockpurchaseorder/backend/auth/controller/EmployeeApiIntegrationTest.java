@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class EmployeeApiIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
+    @Autowired com.stockpurchaseorder.backend.auth.persistence.AuthSessionRepository authSessions;
+    @Autowired com.stockpurchaseorder.backend.auth.service.SessionService sessionService;
     @Autowired PasswordEncoder passwords;
     private final ObjectMapper json = new ObjectMapper();
     private static final String PASSWORD = "integration-test-password";
@@ -215,5 +217,36 @@ class EmployeeApiIntegrationTest {
                 .andExpect(jsonPath("$.fields[0]").value("password"))
                 .andReturn();
         assertFalse(result.getResponse().getContentAsString().contains(rejected));
+    }
+    @Test
+    void combinedSessionLookupChecksOwnershipRoleAndSessionLifetime() {
+        long id = users.findByEmail(freshEmployee()).orElseThrow().getId();
+        var now = java.time.Instant.now();
+        var session = authSessions.saveAndFlush(
+                new com.stockpurchaseorder.backend.auth.persistence.AuthSession(id, now));
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(1),
+                Role.PURCHASING_OFFICER).isPresent());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.minusSeconds(1),
+                Role.PURCHASING_OFFICER).isEmpty());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(604800),
+                Role.PURCHASING_OFFICER).isEmpty());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id + 1, now.plusSeconds(1),
+                Role.PURCHASING_OFFICER).isEmpty());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(1),
+                Role.ADMIN).isEmpty());
+        sessionService.revoke(session.getId(), id);
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(1),
+                Role.PURCHASING_OFFICER).isEmpty());
+    }
+
+    @Test
+    void combinedSessionLookupRejectsDisabledAccountEvenWithoutRevocation() {
+        long id = users.findByEmail(freshEmployee()).orElseThrow().getId();
+        var credentials = sessionService.create(id).orElseThrow();
+        var user = users.findById(id).orElseThrow();
+        user.setEnabled(false);
+        users.saveAndFlush(user);
+        assertTrue(authSessions.findActiveAccountEmail(credentials.sessionId(), id,
+                java.time.Instant.now(), Role.PURCHASING_OFFICER).isEmpty());
     }
 }
