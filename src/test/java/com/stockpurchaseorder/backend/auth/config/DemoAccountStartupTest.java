@@ -12,11 +12,14 @@ class DemoAccountStartupTest {
     @Test
     void recordsSuccessfulProvisioning() {
         var provisioner = mock(DemoAccountProvisioner.class);
-        try (var meters = new SimpleMeterRegistry()) {
+        var meters = new SimpleMeterRegistry();
+        try {
             new DemoAccountStartup(provisioner, meters).run(new DefaultApplicationArguments());
             verify(provisioner).restore();
             assertEquals(1L, meters.get("stockflow.demo.provisioning")
                     .tag("outcome", "success").timer().count());
+        } finally {
+            meters.close();
         }
     }
 
@@ -25,12 +28,15 @@ class DemoAccountStartupTest {
         var provisioner = mock(DemoAccountProvisioner.class);
         var failure = new IllegalStateException("Provisioning failed");
         doThrow(failure).when(provisioner).restore();
-        try (var meters = new SimpleMeterRegistry()) {
+        var meters = new SimpleMeterRegistry();
+        try {
             var startup = new DemoAccountStartup(provisioner, meters);
             assertSame(failure, assertThrows(IllegalStateException.class,
                     () -> startup.run(new DefaultApplicationArguments())));
             assertEquals(1L, meters.get("stockflow.demo.provisioning")
                     .tag("outcome", "failure").timer().count());
+        } finally {
+            meters.close();
         }
     }
 }
