@@ -1,6 +1,10 @@
 # Local JVM startup comparison. Uses isolated disposable PostgreSQL databases.
 # Run from repository root with Docker Desktop running (PowerShell 5.1+).
-param([int]$TimeoutSeconds = 480)
+param(
+    [ValidateRange(30,1800)][int]$TimeoutSeconds = 480,
+    [ValidateSet('default','c1')][string[]]$Variants = @('default','c1'),
+    [switch]$SkipBuild
+)
 $ErrorActionPreference = 'Stop'
 $tag = 'stockflow-perf:local'
 $suffix = [Guid]::NewGuid().ToString('N').Substring(0,8)
@@ -49,14 +53,19 @@ function Measure-Variant {
         while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
             $running = & docker inspect --format '{{.State.Running}}' $app
             if ($running -ne 'true') { throw "$Variant container stopped before readiness." }
-            $logs = & docker logs $app
+            $logs = & docker logs $app 2>$null
             if (($logs -join "`n") -match 'Demo account provisioning completed: outcome=success') {
                 $http = & curl.exe -s -o NUL --max-time 4 -w '%{http_code}' "$base/actuator/health"
                 if ($LASTEXITCODE -eq 0 -and $http -eq '200') { $ready = $true; break }
             }
             Start-Sleep -Seconds 3
         }
-        if (-not $ready) { throw "$Variant did not become ready within the benchmark timeout." }
+        if (-not $ready) {
+            $timer.Stop()
+            Write-Warning "$Variant did not become ready within the benchmark timeout."
+            & docker logs --tail 25 $app 2>$null | Out-Host
+            return [pscustomobject]@{Variant=$Variant; Status='Timed out'; ReadySeconds=$null; WarmHealthMeanMs=$null; TimeoutSeconds=$TimeoutSeconds}
+        }
         $timer.Stop()
         $startup = [Math]::Round($timer.Elapsed.TotalSeconds, 3)
         Write-Host "$Variant ready in $startup seconds"
@@ -67,21 +76,26 @@ function Measure-Variant {
             if ($LASTEXITCODE -ne 0 -or $result -notmatch '^200 ([0-9.]+)$') { throw "$Variant warm health failed." }
             $times += [double]::Parse($Matches[1],[Globalization.CultureInfo]::InvariantCulture)
         }
-        [pscustomobject]@{Variant=$Variant; ReadySeconds=$startup; WarmHealthMeanMs=[Math]::Round(($times | Measure-Object -Average).Average*1000,1)}
+        [pscustomobject]@{Variant=$Variant; Status='Ready'; ReadySeconds=$startup; WarmHealthMeanMs=[Math]::Round(($times | Measure-Object -Average).Average*1000,1); TimeoutSeconds=$TimeoutSeconds}
     } catch {
         & docker logs --tail 40 $app 2>$null | Out-Host
         throw
     } finally {
-        & docker rm -f $app $db 2>$null | Out-Null
+        & docker rm -f -v $app $db 2>$null | Out-Null
     }
 }
 try {
-    Invoke-DockerChecked -Arguments @('build','-t',$tag,'.') | Out-Host
+    if ($SkipBuild) {
+        Invoke-DockerChecked -Arguments @('image','inspect','--format','{{.Id}}',$tag) | Out-Null
+        Write-Host "Reusing cached image $tag. Ensure it was built from the intended commit."
+    } else {
+        Invoke-DockerChecked -Arguments @('build','-t',$tag,'.') | Out-Host
+    }
     Invoke-DockerChecked -Arguments @('network','create',$network) | Out-Null
-    $results = @(
-        Measure-Variant -Variant 'default' -JvmOptions ''
-        Measure-Variant -Variant 'c1' -JvmOptions '-XX:TieredStopAtLevel=1'
-    )
+    $results = foreach ($variant in $Variants) {
+        $jvmOptions = if ($variant -eq 'c1') { '-XX:TieredStopAtLevel=1' } else { '' }
+        Measure-Variant -Variant $variant -JvmOptions $jvmOptions
+    }
     $results | Format-Table -AutoSize
     Write-Host 'Comparison uses fresh local databases, not production. One trial per variant; warm health is not a throughput test.'
 } finally {
