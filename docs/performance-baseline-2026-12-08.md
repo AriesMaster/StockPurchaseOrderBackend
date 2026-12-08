@@ -53,3 +53,17 @@ These changes have not yet been deployed. Query-count reductions are code-path i
 The cached Java 21 Docker image containing the demo provisioning optimization was tested with 0.1 CPU and 512 MB RAM against fresh isolated PostgreSQL databases. The default JVM did not reach readiness within 480 seconds. The C1-only variant (`-XX:TieredStopAtLevel=1`) reached readiness in 370.376 seconds; Spring Boot reported 313.405 seconds to context startup, demo provisioning took 18.732 seconds, and mean warm health response time across ten requests was 195.7 ms.
 
 The C1 run completed 109.624 seconds below the default timeout threshold. The default startup duration is unknown, so this is not an exact speedup measurement. Fresh schema migrations, local Docker/WSL resource contention, sequential single trials and the difference between a local CPU quota and the hosted environment limit comparability. Health requests do not characterize authenticated API throughput or Argon2 password verification performance. Keep the default production JVM configuration until repeatable startup and representative warm workload measurements justify changing it. The benchmark script remains available at `scripts/performance/compare-jvm-startup.ps1`.
+
+## Hosted authenticated baseline (before deployment)
+
+Measured on December 8, 2026 using `scripts/performance/benchmark-authenticated-api.ps1` against the existing production Render API, with the public purchasing-officer demo account, an untimed health warm-up, three independent login sessions, five dashboard requests per session, and logout cleanup.
+
+| Endpoint | Requests | Mean (ms) | Min (ms) | Max (ms) |
+|---|---:|---:|---:|---:|
+| CSRF | 3 | 638.43 | 300.86 | 1104.45 |
+| Login | 3 | 4410.75 | 922.76 | 11074.44 |
+| Dashboard | 15 | 567.44 | 314.22 | 1012.94 |
+
+All 21 measured requests succeeded (CSRF 204; login and dashboard 200). Login trials: 11074.44, 922.76, 1235.04 ms; median 1235.04 ms. The first login was unusually slow despite the health warm-up; subsequent two averaged 1078.90 ms. Its cause is unconfirmed. Dashboard samples in order: 1012.94, 505.66, 514.80, 544.94, 573.98, 396.77, 325.40, 613.88, 708.83, 663.58, 607.80, 415.31, 605.78, 314.22, 707.74 ms. CSRF: 1104.45, 300.86, 509.97 ms. Retain all observations, distinguish first login from subsequent requests, and repeat the exact script after deployment. These are sequential end-to-end client measurements, not isolated server latency or load-test percentiles.
+
+Final pre-release verification: backend 143/143 tests passed locally (Maven clean verify, executable JAR packaged), frontend 162/162 passed locally, production Angular build 319.84 kB initial raw / 86.81 kB estimated transfer. Both code-change commits passed GitHub Actions (backend 39f07ad; frontend ceb4682). No production changes at the time of the baseline.
