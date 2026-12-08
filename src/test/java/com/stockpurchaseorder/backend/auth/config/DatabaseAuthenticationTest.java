@@ -89,7 +89,8 @@ class DatabaseAuthenticationTest {
         String jwt = access.issue(42L, sessionId, Role.ADMIN);
         when(sessions.create(42L)).thenReturn(Optional.of(
                 new com.stockpurchaseorder.backend.auth.service.SessionService.Credentials(jwt, "test-refresh", sessionId)));
-        when(repository.findById(42L)).thenReturn(repository.findByEmail("admin@example.com"));
+        var account = repository.findByEmail("admin@example.com");
+        when(repository.findById(42L)).thenReturn(account);
         clearInvocations(repository);
         var authentication = new com.stockpurchaseorder.backend.auth.service.AuthenticationService(
                 manager, repository, sessions, access);
