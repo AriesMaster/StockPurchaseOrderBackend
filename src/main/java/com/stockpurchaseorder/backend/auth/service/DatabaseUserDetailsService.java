@@ -3,6 +3,7 @@ package com.stockpurchaseorder.backend.auth.service;
 import com.stockpurchaseorder.backend.auth.persistence.AppUser;
 import com.stockpurchaseorder.backend.auth.persistence.AppUserRepository;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -26,10 +27,20 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         if (user.getPasswordHash() == null || user.getPasswordHash().isBlank()) {
             throw new UsernameNotFoundException("Invalid credentials");
         }
-        return User.withUsername(user.getEmail())
-                .password(user.getPasswordHash())
-                .roles(user.getRole().name())
-                .disabled(!user.isEnabled())
-                .build();
+        return new AccountPrincipal(user);
+    }
+    // Retain only the stable account ID alongside Spring Security's erasable credentials.
+    public static final class AccountPrincipal extends User {
+        private final long accountId;
+
+        private AccountPrincipal(AppUser user) {
+            super(user.getEmail(), user.getPasswordHash(), user.isEnabled(),
+                    true, true, true, AuthorityUtils.createAuthorityList("ROLE_" + user.getRole().name()));
+            this.accountId = user.getId();
+        }
+
+        public long accountId() {
+            return accountId;
+        }
     }
 }

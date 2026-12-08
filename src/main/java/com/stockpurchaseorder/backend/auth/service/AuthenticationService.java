@@ -29,16 +29,20 @@ public class AuthenticationService {
     }
 
     public Result login(LoginRequest request) {
-        String email;
+        long userId;
         try {
-            email = AppUser.normalizeEmail(request.email());
-            manager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+            String email = AppUser.normalizeEmail(request.email());
+            var authenticated = manager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, request.password()));
+            if (!authenticated.isAuthenticated()
+                    || !(authenticated.getPrincipal() instanceof DatabaseUserDetailsService.AccountPrincipal principal)) {
+                throw invalidCredentials();
+            }
+            userId = principal.accountId();
         } catch (AuthenticationException | IllegalArgumentException ex) {
             throw invalidCredentials();
         }
-        var user = users.findByEmail(email).filter(AppUser::isEnabled)
-                .orElseThrow(AuthenticationService::invalidCredentials);
-        return response(sessions.create(user.getId()).orElseThrow(AuthenticationService::invalidCredentials));
+        return response(sessions.create(userId).orElseThrow(AuthenticationService::invalidCredentials));
     }
 
     public Result refresh(String token) {
