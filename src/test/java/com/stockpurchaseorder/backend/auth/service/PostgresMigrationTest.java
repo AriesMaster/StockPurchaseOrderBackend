@@ -414,6 +414,29 @@ class PostgresMigrationTest {
     }
     @Autowired com.stockpurchaseorder.backend.reporting.ReportingService reporting;
 
+    @Test void dashboardInventoryAggregationPreservesStockSemantics(){
+        var before=reporting.dashboard(false);
+        var stocked=receivingFixture(5);
+        receiving.receive(stocked.orderId(),stocked.actor(),receipt("dashboard-stock",stocked.sku(),2));
+        var inactive=receivingFixture(5);
+        receiving.receive(inactive.orderId(),inactive.actor(),receipt("dashboard-inactive",inactive.sku(),3));
+        jdbc.update("update product set active=false where sku=?",inactive.sku());
+        String missing="DASH-"+java.util.UUID.randomUUID();
+        String zero="DASH-"+java.util.UUID.randomUUID();
+        jdbc.update("insert into product(sku,name,unit_price) values (?,?,?)",missing,"No balance",new java.math.BigDecimal("10.00"));
+        jdbc.update("insert into product(sku,name,unit_price) values (?,?,?)",zero,"Zero balance",new java.math.BigDecimal("10.00"));
+        jdbc.update("insert into inventory_balance(sku,quantity_on_hand) values (?,0)",zero);
+
+        var after=reporting.dashboard(false);
+        assertEquals(before.inventory()+3,after.inventory());
+        assertEquals(before.unitsOnHand()+5,after.unitsOnHand());
+        assertEquals(before.outOfStock()+2,after.outOfStock());
+        assertNull(after.employees());
+        assertEquals(jdbc.queryForObject("select count(*) from product where active",Long.class).longValue(),after.inventory());
+        assertEquals(jdbc.queryForObject("select coalesce(sum(quantity_on_hand),0) from inventory_balance",Long.class).longValue(),after.unitsOnHand());
+        assertEquals(jdbc.queryForObject("select count(*) from product p left join inventory_balance b on p.sku=b.sku where p.active and coalesce(b.quantity_on_hand,0)=0",Long.class).longValue(),after.outOfStock());
+    }
+
     @Test void reportsCommittedAndReceivedValuesWithoutCountingDrafts(){
         var f=receivingFixture(5);
         receiving.receive(f.orderId(),f.actor(),receipt("reporting",f.sku(),2));
