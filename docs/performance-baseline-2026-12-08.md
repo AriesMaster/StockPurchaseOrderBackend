@@ -47,3 +47,9 @@ These changes have not yet been deployed. Query-count reductions are code-path i
 3. Inspect connection acquisition/pending metrics and provisioning duration before tuning Hikari.
 4. Compare cold and warm timings after deployment with the same endpoint, client and workload.
 5. Run the full Maven verification suite and review CI before release.
+
+## Constrained local JVM experiment (December 8, 2026)
+
+The cached Java 21 Docker image containing the demo provisioning optimization was tested with 0.1 CPU and 512 MB RAM against fresh isolated PostgreSQL databases. The default JVM did not reach readiness within 480 seconds. The C1-only variant (`-XX:TieredStopAtLevel=1`) reached readiness in 370.376 seconds; Spring Boot reported 313.405 seconds to context startup, demo provisioning took 18.732 seconds, and mean warm health response time across ten requests was 195.7 ms.
+
+The C1 run completed 109.624 seconds below the default timeout threshold. The default startup duration is unknown, so this is not an exact speedup measurement. Fresh schema migrations, local Docker/WSL resource contention, sequential single trials and the difference between a local CPU quota and the hosted environment limit comparability. Health requests do not characterize authenticated API throughput or Argon2 password verification performance. Keep the default production JVM configuration until repeatable startup and representative warm workload measurements justify changing it. The benchmark script remains available at `scripts/performance/compare-jvm-startup.ps1`.
