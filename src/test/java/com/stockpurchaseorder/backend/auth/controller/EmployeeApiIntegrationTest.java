@@ -221,14 +221,21 @@ class EmployeeApiIntegrationTest {
     @Test
     void combinedSessionLookupChecksOwnershipRoleAndSessionLifetime() {
         long id = users.findByEmail(freshEmployee()).orElseThrow().getId();
-        var now = java.time.Instant.now();
+        // Use a whole-second timestamp so the exact boundary survives JDBC/database precision.
+        var now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         var session = authSessions.saveAndFlush(
                 new com.stockpurchaseorder.backend.auth.persistence.AuthSession(id, now));
         assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(1),
                 Role.PURCHASING_OFFICER).isPresent());
         assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.minusSeconds(1),
                 Role.PURCHASING_OFFICER).isEmpty());
-        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now.plusSeconds(604800),
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, now,
+                Role.PURCHASING_OFFICER).isPresent());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, session.getExpiresAt().minusSeconds(1),
+                Role.PURCHASING_OFFICER).isPresent());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, session.getExpiresAt(),
+                Role.PURCHASING_OFFICER).isEmpty());
+        assertTrue(authSessions.findActiveAccountEmail(session.getId(), id, session.getExpiresAt().plusSeconds(1),
                 Role.PURCHASING_OFFICER).isEmpty());
         assertTrue(authSessions.findActiveAccountEmail(session.getId(), id + 1, now.plusSeconds(1),
                 Role.PURCHASING_OFFICER).isEmpty());
