@@ -2,6 +2,9 @@ package com.stockpurchaseorder.backend.auth.service;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Collections;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,14 +22,21 @@ public class DemoAccountProvisioner {
     @Transactional
     public void restore() {
         jdbc.execute("LOCK TABLE app_user IN SHARE ROW EXCLUSIVE MODE");
+        // Fetch only reserved identities in one round trip while retaining the existing lock.
+        var emails = DemoAccounts.ROLES.keySet().toArray(String[]::new);
+        String placeholders = String.join(",", Collections.nCopies(emails.length, "?"));
+        Map<String, Existing> accounts = new HashMap<>();
+        jdbc.query("select email,id,password_hash,role,enabled from app_user where email in (" + placeholders + ")",
+            rs -> {
+                accounts.put(rs.getString("email"), new Existing(rs.getLong("id"),
+                    rs.getString("password_hash"), rs.getString("role"), rs.getBoolean("enabled")));
+            }, (Object[]) emails);
         DemoAccounts.ROLES.forEach((email,role)->{
-            var existing=jdbc.query("select id,password_hash,role,enabled from app_user where email=?",
-                (rs,n)->new Existing(rs.getLong("id"),rs.getString("password_hash"),rs.getString("role"),rs.getBoolean("enabled")),email);
-            if(existing.isEmpty()) {
+            var user=accounts.get(email);
+            if(user==null) {
                 jdbc.update("insert into app_user(email,password_hash,role,enabled) values (?,?,?,true)",
                     email,passwords.encode(DemoAccounts.PASSWORD),role.name());
             } else {
-                var user=existing.getFirst();
                 if(!user.enabled() || !role.name().equals(user.role()) || user.hash()==null ||
                     !passwords.matches(DemoAccounts.PASSWORD,user.hash())) {
                     jdbc.update("update app_user set password_hash=?,role=?,enabled=true where id=?",

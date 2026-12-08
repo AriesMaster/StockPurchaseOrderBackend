@@ -22,6 +22,8 @@ public class ReportingService {
     public record SupplierTotal(long supplierId,String supplierName,long orders,BigDecimal committedValue,BigDecimal receivedValue,BigDecimal outstandingValue){}
     public record Procurement(LocalDate from,LocalDate to,long orders,long deliveries,long outstandingUnits,BigDecimal committedValue,BigDecimal receivedValue,BigDecimal outstandingValue,long receiptsInPeriod,List<StatusCount> statuses,List<SupplierTotal> suppliers){}
 
+    private record InventoryTotals(long activeProducts, long unitsOnHand, long outOfStock){}
+
     private static final String COMMITTED="('APPROVED','PARTIALLY_RECEIVED','RECEIVED')";
     private static final String OPEN="('APPROVED','PARTIALLY_RECEIVED')";
     private long count(String sql,Object... args){return jdbc.queryForObject(sql,Long.class,args);}
@@ -50,11 +52,17 @@ public class ReportingService {
                 from receipt r join purchase_order o on o.id=r.purchase_order_id join supplier s on s.id=o.supplier_id
             ) events order by occurred_at desc,order_id desc,type limit 10
             """,(rs,n)->new Activity(rs.getString(1),rs.getLong(2),rs.getString(3),rs.getTimestamp(4).toInstant(),rs.getObject(5,Long.class)));
+        // Every balance belongs to exactly one product (PK/FK on inventory_balance.sku).
+        // Total units include inactive products; active products without a balance are out of stock.
+        var inventory = jdbc.queryForObject("""
+            select count(*) filter (where p.active),
+                   coalesce(sum(b.quantity_on_hand),0),
+                   count(*) filter (where p.active and coalesce(b.quantity_on_hand,0)=0)
+            from product p left join inventory_balance b on b.sku=p.sku
+            """, (rs,n)->new InventoryTotals(rs.getLong(1),rs.getLong(2),rs.getLong(3)));
         return new Dashboard(statuses.stream().mapToLong(StatusCount::count).sum(),statusCount(statuses,"DRAFT"),statusCount(statuses,"PENDING_APPROVAL"),approved,statusCount(statuses,"REJECTED"),
             approved+partial,partial,statusCount(statuses,"RECEIVED"),
-            count("select count(*) from product where active"),
-            count("select coalesce(sum(quantity_on_hand),0) from inventory_balance"),
-            count("select count(*) from product p left join inventory_balance b on p.sku=b.sku where p.active and coalesce(b.quantity_on_hand,0)=0"),
+            inventory.activeProducts(), inventory.unitsOnHand(), inventory.outOfStock(),
             count("select count(*) from receipt"),admin?count("select count(*) from app_user"):null,
             amount("select coalesce(sum(l.unit_price*l.ordered_quantity),0) from purchase_order_line l join purchase_order o on o.id=l.purchase_order_id where o.status in "+COMMITTED),
             statuses,activity);
