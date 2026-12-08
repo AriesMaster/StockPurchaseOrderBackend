@@ -19,6 +19,21 @@ function Invoke-DockerChecked {
     & docker @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Docker command failed (exit $LASTEXITCODE)." }
 }
+# Windows PowerShell 5.1 converts redirected native stderr into error records.
+# Docker logs includes harmless JVM startup messages on stderr; preserve both streams.
+function Get-ContainerLogs {
+    param([string]$Container, [int]$Tail = 0)
+    $ErrorActionPreference = 'Continue'
+    $logArgs = @('logs')
+    if ($Tail -gt 0) { $logArgs += @('--tail', [string]$Tail) }
+    $logArgs += $Container
+    & docker @logArgs 2>&1 | ForEach-Object { $_.ToString() }
+}
+function Remove-BenchmarkResources {
+    param([string[]]$Arguments)
+    $ErrorActionPreference = 'Continue'
+    & docker @Arguments 2>&1 | Out-Null
+}
 function Measure-Variant {
     param([string]$Variant, [string]$JvmOptions)
     $db = "stockflow-perf-db-$suffix-$Variant"
@@ -53,7 +68,7 @@ function Measure-Variant {
         while ($timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
             $running = & docker inspect --format '{{.State.Running}}' $app
             if ($running -ne 'true') { throw "$Variant container stopped before readiness." }
-            $logs = & docker logs $app 2>$null
+            $logs = @(Get-ContainerLogs -Container $app)
             if (($logs -join "`n") -match 'Demo account provisioning completed: outcome=success') {
                 $http = & curl.exe -s -o NUL --max-time 4 -w '%{http_code}' "$base/actuator/health"
                 if ($LASTEXITCODE -eq 0 -and $http -eq '200') { $ready = $true; break }
@@ -63,7 +78,7 @@ function Measure-Variant {
         if (-not $ready) {
             $timer.Stop()
             Write-Warning "$Variant did not become ready within the benchmark timeout."
-            & docker logs --tail 25 $app 2>$null | Out-Host
+            Get-ContainerLogs -Container $app -Tail 25 | Out-Host
             return [pscustomobject]@{Variant=$Variant; Status='Timed out'; ReadySeconds=$null; WarmHealthMeanMs=$null; TimeoutSeconds=$TimeoutSeconds}
         }
         $timer.Stop()
@@ -78,10 +93,10 @@ function Measure-Variant {
         }
         [pscustomobject]@{Variant=$Variant; Status='Ready'; ReadySeconds=$startup; WarmHealthMeanMs=[Math]::Round(($times | Measure-Object -Average).Average*1000,1); TimeoutSeconds=$TimeoutSeconds}
     } catch {
-        & docker logs --tail 40 $app 2>$null | Out-Host
+        Get-ContainerLogs -Container $app -Tail 40 | Out-Host
         throw
     } finally {
-        & docker rm -f -v $app $db 2>$null | Out-Null
+        Remove-BenchmarkResources -Arguments @('rm','-f','-v',$app,$db)
     }
 }
 try {
@@ -99,5 +114,5 @@ try {
     $results | Format-Table -AutoSize
     Write-Host 'Comparison uses fresh local databases, not production. One trial per variant; warm health is not a throughput test.'
 } finally {
-    & docker network rm $network 2>$null | Out-Null
+    Remove-BenchmarkResources -Arguments @('network','rm',$network)
 }
