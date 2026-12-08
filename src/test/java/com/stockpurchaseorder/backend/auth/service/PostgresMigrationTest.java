@@ -625,6 +625,15 @@ class PostgresMigrationTest {
                 // Demo access is disabled in the regular test profile.
                 assertTrue(sessions.create(((Number)row.get("id")).longValue()).isEmpty());
             }
+            // A second healthy startup must not replace valid salted password hashes.
+            var originalHashes = new java.util.HashMap<String,String>();
+            for (String email : DemoAccounts.ROLES.keySet()) {
+                originalHashes.put(email, jdbc.queryForObject("select password_hash from app_user where email=?",String.class,email));
+            }
+            provisioner.restore();
+            for (String email : DemoAccounts.ROLES.keySet()) {
+                assertEquals(originalHashes.get(email), jdbc.queryForObject("select password_hash from app_user where email=?",String.class,email));
+            }
             jdbc.update("update app_user set enabled=false,role='APPROVER',password_hash=? where email=?",
                 passwords.encode("changed-test-password"),"buyer@stockflow-demo.example");
             provisioner.restore();
